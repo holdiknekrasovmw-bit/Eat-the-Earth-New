@@ -5,7 +5,7 @@ module.exports=async({p,ev,url,diag,log,ready,snap,until,tap,wait,assert,save})=
   const seed=Number(process.env.COLD_SHADER||0),fault=process.env.GPU_FAULT||'';
   assert(Number.isInteger(seed)&&seed>=0&&seed<100000);
   await p.addInitScript(({seed,fault})=>{
-    const check=window.checkLaunch={changed:0,workers:0,started:0,progress:[],press:0};
+    const check=window.checkLaunch={changed:0,workers:0,started:0,stalled:0,progress:[],press:0};
     const observe=()=>{
       const percent=parseInt(document.querySelector('#mainMenu.preparing .launchMeter')?.dataset.percent,10);
       if(Number.isFinite(percent)&&percent!==check.progress.at(-1)?.[0])check.progress.push([percent,Math.round(performance.now())]);
@@ -16,7 +16,15 @@ module.exports=async({p,ev,url,diag,log,ready,snap,until,tap,wait,assert,save})=
     const never=()=>new Promise(()=>{});
     if(!sessionStorage.attempted){
       sessionStorage.attempted='1';
-      if(fault==='pipeline')GPUDevice.prototype.createRenderPipelineAsync=never;
+      if(fault==='pipeline'||fault==='opening'){
+        const compile=GPUDevice.prototype.createRenderPipelineAsync;
+        GPUDevice.prototype.createRenderPipelineAsync=function(d){
+          if(fault==='pipeline'||check.progress.at(-1)?.[0]>=54&&check.stalled<3){
+            check.stalled++;return never();
+          }
+          return compile.call(this,d);
+        };
+      }
       if(fault==='init')GPU.prototype.requestAdapter=never;
       if(fault==='fence')GPUQueue.prototype.onSubmittedWorkDone=never;
     }
@@ -52,7 +60,7 @@ module.exports=async({p,ev,url,diag,log,ready,snap,until,tap,wait,assert,save})=
     await tap('#menuPlay');
   };
   await p.goto(url,{waitUntil:'commit'});await menu();
-  if(fault==='init'||fault==='pipeline'){
+  if(fault==='init'){
     await p.locator('#menuRetry').waitFor({timeout:30000});
     assert.equal(nav.length,1);
     assert(!await ev('window.lane?.ready'));
@@ -70,8 +78,17 @@ module.exports=async({p,ev,url,diag,log,ready,snap,until,tap,wait,assert,save})=
   if(fault==='worker')assert(state.workers);
   assert(state.progress.length>5);
   assert(state.progress.every(([v],i,a)=>!i||v>=a[i-1][0]));
-  assert(await ev('lane.intro.playing'));await snap('film');
-  await p.touchscreen.tap(190,260);await until('lane.nav.enabled');await wait(110);
+  if(fault==='opening'||fault==='pipeline'){
+    assert(state.stalled>0);
+    assert.equal(nav.length,1,'The original Play request should finish without reloading');
+  }
+  if(fault==='init'){
+    assert(!await ev('lane.intro.playing'));
+  }else{
+    assert(await ev('lane.intro.playing'));await snap('film');
+    await p.touchscreen.tap(190,260);
+  }
+  await until('lane.nav.enabled');await wait(110);
   await snap('skip');await diag('play');assert.equal(await ev('lane.route.score.bites'),0);
   await p.touchscreen.tap(210,330);await wait(450);await snap('cut');
   await until('lane.route.score.bites===1&&!lane.game.active',15000);
@@ -80,5 +97,5 @@ module.exports=async({p,ev,url,diag,log,ready,snap,until,tap,wait,assert,save})=
   await ready();await until('lane.nav.enabled');await diag('continue');
   assert.equal(await ev('lane.route.score.bites'),1);assert(await ev('lane.info().gpu'));await snap('resumed');
   await p.touchscreen.tap(210,330);await until('lane.route.score.bites===2&&!lane.game.active',15000);
-  await diag('again');assert.equal(nav.length,['init','pipeline'].includes(fault)?3:2);
+  await diag('again');assert.equal(nav.length,fault==='init'?3:2);
 };

@@ -401,10 +401,29 @@ export function film(renderer,scene,camera,options){
     params.plate?.setResolutionScale(f);
     temporal?.resolution(f);
   }
+  const snapshot={};
   function draw(hold=false,revision=0){
-    params.alignShadows?.();
-    if(temporal)temporal.draw(render,hold,revision);
-    else render.render();
+    // A thrown draw skips Three r187's normal end-of-pass cleanup. A
+    // retry must target the canvas, never sample the same texture it is
+    // writing. Keep one reusable snapshot at the outermost render only.
+    T.RendererUtils.saveRendererAndSceneState(renderer,scene,snapshot);
+    const {contextNode,lighting,_callDepth,_currentRenderContext,_currentRenderObjectFunction,
+      _handleObjectFunction,_currentRenderBundle,_currentSourceMaterial}=renderer;
+    const mask=camera.layers.mask,depth=lighting._cache.length,frame=renderer._nodes.nodeFrame;
+    const renderId=frame.renderId;
+    try{
+      params.alignShadows?.();
+      if(temporal)temporal.draw(render,hold,revision);
+      else render.render();
+    }catch(error){
+      T.RendererUtils.restoreRendererAndSceneState(renderer,scene,snapshot);
+      Object.assign(renderer,{contextNode,lighting,_callDepth,_currentRenderContext,_currentRenderObjectFunction,
+        _handleObjectFunction,_currentRenderBundle,_currentSourceMaterial});
+      camera.layers.mask=mask;
+      lighting._cache.length=depth;
+      frame.renderId=renderId;
+      throw error;
+    }
   }
   function effects(settings){
     if(params.occ)params.occ.enabled.value=Number(settings.ambient);

@@ -98,6 +98,7 @@ export class TerrainPass extends PassNode{
     }
   }
   openStreet(){
+    if(this.directGeometry)return;
     this.stream=this.arrival={eye:this.camera,center:this.camera.position.clone(),sphere:new Sphere(),
       seen:this.primed??new PreparedDraws(),uploaded:new WeakSet(),capacity:160*1024*1024,
       queue:[[],[],[]],empty:{start:0,count:0,prepareOnly:true,until:0,share:4}};
@@ -105,7 +106,7 @@ export class TerrainPass extends PassNode{
     this.primed=null;
   }
   prepareCuts(root,budget){
-    if(!root?.visible||root.children.length<64)return false;
+    if(this.directGeometry||!root?.visible||root.children.length<64)return false;
     // During restore the caller supplies a budget and yields between
     // batches. Live rendering never drains a restore queue.
     if(this.still)return budget?this.still.primeCuts(root,budget,this.camera):false;

@@ -112,7 +112,7 @@ export function startIntro(level,q){
   const wrist=V(),tilt=new T.Quaternion(),nearEye=V(),nearTurn=new T.Quaternion();
   let live=true,posed=false,playing=false,time=0,idle=0,lit=false;
   let fov,lens,shown,standing,ratio,far;
-  const fresh=()=>!q.has('still')&&!q.has('tour')&&!route.score.bites&&
+  const fresh=()=>!options.skipOpening&&!q.has('still')&&!q.has('tour')&&!route.score.bites&&
     route.here.size===1&&!route.here.view;
   function* prepareParts(){
     // The loading pass may have seated the cast before the player chose
@@ -250,9 +250,11 @@ export function startIntro(level,q){
   // Prepare one view from each part of the film. Between views the real
   // title pose is current, so a live frame can never show one of them.
   // Returns the opening view, so that Play can wait for just that one.
-  async function prime(draw,hidden){
+  async function prime(draw,hidden,progress){
     if(!live||playing||!fresh())return null;
+    const start=performance.now();
     await inTurns(prepareParts());
+    progress?.(.3);
     const view=at=>()=>{
       if(!live)return;
       time=at;
@@ -263,7 +265,14 @@ export function startIntro(level,q){
     // double-sided material is inside the frustum on the first upload.
     const shots=limited?[1.22,8.53,12.62,14.52,17.18,21.4,31.12]:
       [.49,1.83,8.53,10.48,12.62,14.52,16.64,21.4,31.12];
-    for(const at of shots)await hidden(view(at));
+    // The opening view is completed by the caller. The other shots
+    // are speculative, so stop preparing them if the phone is slow.
+    const enough=limited?{now:()=>performance.now()-start>2600}:null;
+    for(let i=0;i<shots.length;i++){
+      if(enough?.now())break;
+      await hidden(view(shots[i]),{enough});
+      progress?.(.3+.7*(i+1)/shots.length);
+    }
     return view(.49);
   }
   function play(){

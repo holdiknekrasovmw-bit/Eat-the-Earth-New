@@ -93,18 +93,20 @@ export function shortTurns(renderer,shadowed,lanes=null){
       if(light?.shadow&&(all||missed.has(light.shadow.camera)))light.shadow.needsUpdate=true;
   }
   // Repeat one hidden view until everything in it has been prepared.
-  async function settle(view,{ms=22,enough,background}={}){
+  async function settle(view,{ms=22,enough,background,maxTurns=96}={}){
     later=background;
     // Marks each view for the browser's profiler and the shader recorder.
     globalThis.performance?.mark?.('Prepare view');
     install(true);
     try{
-      for(;;){
+      for(let turn=1;;turn++){
         open(ms);
         // Passes refresh once per frame. A turn counts as a frame.
         frame.update();
-        hidden=true;
-        try{view()}finally{hidden=false}
+        // Dynamic shadow cameras and materials can be new on every
+        // pass. Finish one full hidden draw if the list never settles.
+        hidden=true;whole=turn>=maxTurns;
+        try{view()}finally{hidden=whole=false}
         if(!missed.size||enough?.now())break;
         resume(false);
         await rest();

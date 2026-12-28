@@ -15,15 +15,21 @@ export function renderSession(host=window,now=Date.now()){
       if(host.sessionStorage.getItem(key)===String(now))host.sessionStorage.removeItem(key);
     }catch{}
   }
+  function mark(){
+    // An interrupted game can also be refreshed from the browser UI.
+    // In that case pagehide must not erase the request for a safe start.
+    try{
+      host.sessionStorage.setItem(key,String(Date.now()));
+      retry=true;
+      return true;
+    }catch{return false}
+  }
   host.addEventListener('pagehide',clear,{once:true});
   return {
     recovering:previous>0&&now>=previous&&now-previous<120000,
-    clear,
+    clear,mark,
     reload(){
-      retry=true;
-      try{
-        host.sessionStorage.setItem(key,String(Date.now()));
-      }catch{
+      if(!mark()){
         const url=new URL(host.location.href);
         url.searchParams.set('safeGraphics','1');
         host.location.replace(url.href);

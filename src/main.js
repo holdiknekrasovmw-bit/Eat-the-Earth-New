@@ -108,6 +108,7 @@ function returning(route){
 function recoveryScreen(message){
   if(stopped)return;
   stopped=true;
+  session.mark();
   reports?.issue(message);
   watchdog?.stop();
   clearInterval(ticker);
@@ -169,7 +170,9 @@ async function start(){
   const place=route.place;
   restoring=!!route.score.bites&&route.here.ratio<1;
   let savedStreet;
-  if(restoring&&defaults.threaded&&!q.has('noearly')&&route.canSave)savedStreet=previewTiles(route.here.events,lite,limited);
+  // A recovery launch rebuilds excavations from the authoritative strokes.
+  // Don't trust the same derived terrain snapshot that just failed.
+  if(restoring&&!recovering&&defaults.threaded&&!q.has('noearly')&&route.canSave)savedStreet=previewTiles(route.here.events,lite,limited);
   returning(route);
   await device;
   if(stopped)return;
@@ -180,7 +183,8 @@ async function start(){
   if(!gpu){defaults.ambient=false;defaults.shadow=Math.min(6144,defaults.shadow)}
   defaults.shadow=Math.min(defaults.shadow,renderer.backend.device?.limits.maxTextureDimension2D||8192);
   console.info('Three.js r'+T.REVISION+' / '+(gpu?'WebGPU':'WebGL2 fallback'));
-  const options={...defaults,shadowBudget:defaults.shadow,shadow:shadowSize(defaults.shadow,graphics.shadows),
+  const options={...defaults,skipOpening:recovering&&door.fresh,
+    shadowBudget:defaults.shadow,shadow:shadowSize(defaults.shadow,graphics.shadows),
     place,background,bitmap:gpu,localShadows:gpu,savedStreet,
     webglCapture:limited&&!!renderer.backend.isWebGLBackend,
     bounce:q.has('simplelight')?0:lite?2:3};
@@ -190,10 +194,10 @@ async function start(){
   function openLanes(){
     const d=renderer.backend.device;
     if(!gpu||!d||q.has('raw')||q.has('nolanes')||Object.hasOwn(d,'createRenderPipelineAsync'))return null;
-    // One WebKit GPU device compiles serially. Keep the workers bounded
-    // on phones and halve that budget after an interrupted launch.
-    const cores=limited?Math.min(recovering?2:4,navigator.hardwareConcurrency||4):undefined;
-    return shaderLanes(d,limited?3:undefined,q.has('nocrew')?null:shaderCrew(d,{cores}));
+    // A retry uses only the main WebGPU device, without extra workers.
+    const cores=limited?Math.min(4,navigator.hardwareConcurrency||4):undefined;
+    return shaderLanes(d,limited?3:undefined,recovering||q.has('nocrew')?null:shaderCrew(d,{cores}),
+      {onStall:()=>reports?.issue('Shader queue stalled')});
   }
   const lanes=openLanes();
   // On a phone, preparing the first real frames can cost more than
@@ -355,6 +359,7 @@ async function start(){
         game.active||game.ui.open||!Number.isFinite(game.clearance))return false;
       return game.allowed(game.pick(.5,.5,undefined,true));
     }});
+  if(recovering&&restoring)visibility.recover();
   const toHand=new T.Quaternion();
   function draw(){
     level.intro?.pose();
@@ -405,7 +410,7 @@ async function start(){
     level.party?.step(dt);game.flush(dt);
     level.story?.step(dt);
   }
-  let interrupted=false;
+  let interrupted=false,phase;
   function frame(now){
     if(stopped)return;
     try{
@@ -415,25 +420,35 @@ async function start(){
       // A thrown exception used to prevent every subsequent frame.
       // Roll back an unpaid local bite. If the next frame also fails,
       // preserve the last save and offer a clean reload instead of looping.
-      reports?.issue('Frame exception');
+      reports?.issue('Frame exception · '+phase);
       console.error('Interrupted game frame',error);
-      if(interrupted||level.party)return interrupt();
-      interrupted=true;
-      if(game.active){
+      if(level.party)return interrupt();
+      if(interrupted){
+        // Only a repeated render failure can switch an existing solo
+        // save to the simpler renderer. Never replay a payment or cut.
+        if(!restoring||phase!=='draw'||interrupted!=='draw'||game.active||
+           level.menu?.open||level.intro?.playing)return interrupt();
+        try{if(!visibility.recover())return interrupt()}catch{return interrupt()}
+      }else if(game.active){
         try{game.stop();game.ui.miss('Scoop interrupted. Try again.')}
         catch{return interrupt()}
       }
+      interrupted=phase;
     }
     requestAnimationFrame(frame);
   }
   function advanceFrame(now){
+    phase='step';
     const dt=Math.min(.065,Math.max(0,(now-last)*.001));last=now;
     if(!busy){
       if(behind&&!turns.live(level.menu?.open||level.intro?.playing?4:2)&&++behind.frames>2)settled();
       step(dt);
+      phase='draw';
       // Finish shader warmup, then leave the opaque title alone on the GPU.
       if(behind||!level.menu?.open)draw();
+      phase='visibility';
       if(!level.menu?.open&&!level.intro?.playing)visibility.frame();
+      phase='metrics';
       reports?.frame(document.hidden,game.ui.open||level.menu?.open,!!game.active,level.party?.count||1);
       if(timing.sampling){
         if(level.menu?.open||document.hidden)timing.interrupt();
@@ -599,7 +614,7 @@ async function start(){
   })();
   // Prime temporary crumbs and hand shadows after the idle step.
   timing.mark('Prepare scene');
-  if(door.open&&door.fresh&&turns&&!q.has('still')&&!q.has('frames')){
+  if(door.open&&door.fresh&&!options.skipOpening&&turns&&!q.has('still')&&!q.has('frames')){
     // During the picnic the close camera borrows the party lighting.
     // On constrained devices prepare the first scoop under its actual
     // gameplay lights. Use one hidden pass and let compilation overlap
@@ -614,7 +629,7 @@ async function start(){
     // Everything needed for the first bite follows behind the live title.
     mountTitle(level,q,door);
     await rest();
-    const film=await level.intro.prime(draw,hidden);
+    const film=await level.intro.prime(draw,hidden,mobileLaunch?f=>advance(54+10*f):null);
     if(mobileLaunch)advance(64);
     if(!lite)pipeline.main?.openStreet();
     // Both views share most of their shaders. Wait for the picture that

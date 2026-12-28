@@ -8,6 +8,9 @@ node tests/browser/mobile/driver.cjs dist phone hands "iPhone SE" gl
 node tests/browser/mobile/driver.cjs dist tablet hands "iPad (gen 7)" gl
 node tests/browser/mobile/driver.cjs dist pixel hands "Pixel 7" ""
 node tests/browser/mobile/driver.cjs dist visible world "Pixel 7"
+node tests/browser/mobile/driver.cjs dist shaft excavation "Pixel 7"
+GPU_FAULT=draw node tests/browser/mobile/driver.cjs dist draw excavation "Pixel 7"
+GPU_FAULT=opening node tests/browser/mobile/driver.cjs dist opening webgpu "Pixel 7"
 GPU_FAULT=silent node tests/browser/mobile/driver.cjs dist blank world "Pixel 7"
 GPU_FAULT=reject node tests/browser/mobile/driver.cjs dist rejected world "Pixel 7"
 node tests/browser/mobile/driver.cjs dist slow first "Pixel 7" gl 3 12

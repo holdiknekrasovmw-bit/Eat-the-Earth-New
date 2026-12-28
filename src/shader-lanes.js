@@ -37,7 +37,8 @@ export function learnPatience(renderer){
 // Nearly all of the time goes into the fragment shader. A second pipeline
 // that shares one is ready almost at once, but only after the first has
 // finished. Compiled together, both would do the same work.
-export function shaderLanes(device,cores=globalThis.navigator?.hardwareConcurrency||8,crew=null){
+export function shaderLanes(device,cores=globalThis.navigator?.hardwareConcurrency||8,crew=null,
+  {stallMs=8000,onStall}={}){
   const make=crew?.compile||device?.createRenderPipelineAsync;
   if(typeof make!=='function'||!Object.isExtensible(device)||
     Object.hasOwn(device,'createRenderPipelineAsync')){
@@ -45,27 +46,51 @@ export function shaderLanes(device,cores=globalThis.navigator?.hardwareConcurren
     return null;
   }
   const width=crew?crew.width-1:Math.max(2,cores-4),urgent=[],early=[],compiling=new Map(),watching=new Set();
-  let done=0,left=0,began=0,notify;
+  let done=0,left=0,began=0,notify,timer,direct=false;
+  // A native async request can stay pending even after the worker has
+  // handed back its recipe. A full queue then blocks every subsequent
+  // view. Measure silence across the whole queue, never total load time.
+  function watch(){
+    clearTimeout(timer);
+    if(!compiling.size||direct||typeof device.createRenderPipeline!=='function')return;
+    timer=setTimeout(()=>{
+      direct=true;
+      // Rebuild the same descriptors on the same WebGPU device. Keep
+      // Three's existing promises and let a late original result lose
+      // the race harmlessly. Subsequent submissions yield between jobs.
+      for(const job of compiling.values())job.retry();
+      onStall?.();
+    },stallMs);
+  }
   function onProgress(fn){
     notify=fn;
     return ()=>{if(notify===fn)notify=null};
   }
   function run(task){
     compiling.set(task.shader,task);
-    let result;
-    try{result=make.call(device,task.descriptor)}catch(error){result=Promise.reject(error)}
     const finish=settle=>value=>{
+      if(compiling.get(task.shader)!==task)return;
       compiling.delete(task.shader);
       done++;left--;
       settle(value);
       for(const [list,twin] of task.twins.reverse())list.unshift(twin);
       pump();
+      watch();
       for(const look of [...watching])look();
       // More pipelines can be discovered by later views. Report the
       // number seen so far, once per settled pipeline, without polling.
       if(notify)try{notify({done,total:done+left})}catch{notify=null}
     };
-    result.then(finish(task.resolve),finish(task.reject));
+    const resolve=finish(task.resolve),reject=finish(task.reject);
+    task.retry=()=>setTimeout(()=>{
+      if(compiling.get(task.shader)!==task)return;
+      try{resolve(device.createRenderPipeline(task.descriptor))}catch(error){reject(error)}
+    },0);
+    if(direct){task.retry();return}
+    if(compiling.size===1)watch();
+    let result;
+    try{result=make.call(device,task.descriptor)}catch(error){result=Promise.reject(error)}
+    result.then(resolve,reject);
   }
   function drain(list,limit){
     while(compiling.size<limit&&list.length){

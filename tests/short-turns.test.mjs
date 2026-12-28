@@ -37,6 +37,13 @@ test('a hidden view is prepared in turns, each object once, without waiting for 
   assert(!Object.hasOwn(f.renderer,'_renderObjectDirect'));
   assert(!Object.hasOwn(f.renderer._pipelines,'isReady'));
 });
+test('a different camera every turn cannot keep the opening in warmup forever',{timeout:2000},async()=>{
+  const f=fixture(),turns=shortTurns(f.renderer,()=>[]),list=f.things('street','birthday','cabin');
+  await turns.settle(()=>f.view(list,{})(),{ms:0,maxTurns:3});
+  assert.equal(f.frames,3);
+  assert.deepEqual(f.asked.map(([name])=>name),['street','birthday','cabin']);
+  assert(!Object.hasOwn(f.renderer,'_renderObjectDirect'));
+});
 test('a view is complete only when nothing had to be left out',async()=>{
   const f=fixture(),turns=shortTurns(f.renderer,()=>f.lights),list=f.things('a','b');
   const view=f.view(list);

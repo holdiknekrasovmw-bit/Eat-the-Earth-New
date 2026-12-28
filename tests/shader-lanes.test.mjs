@@ -42,6 +42,33 @@ test('a shader that is still compiling is never compiled twice at once',async()=
   d.started[2].finish();
   assert.equal((await twin).name,'b');
 });
+test('stalled WebGPU jobs use the same descriptors once and late results cannot finish a twin',{timeout:2500},async()=>{
+  class Jammed extends Device{
+    fallback=[];
+    createRenderPipeline(d){
+      this.fallback.push(d.name);
+      if(d.name==='a')this.started[0].finish();
+      if(d.name==='bad')throw Error('unsupported');
+      return {name:d.name,rebuilt:true};
+    }
+  }
+  const d=new Jammed(),progress=[];
+  let stalls=0;
+  const lanes=shaderLanes(d,3,null,{stallMs:12,onStall:()=>stalls++});
+  lanes.onProgress(v=>progress.push(v.done));
+  const request=name=>d.createRenderPipelineAsync(pipe(name,'shared'));
+  const first=request('a'),twin=request('b'),failed=assert.rejects(request('bad'),/unsupported/);
+  await lanes.within(0);
+  assert.deepEqual(await first,{name:'a',rebuilt:true});
+  assert.deepEqual(await twin,{name:'b',rebuilt:true});
+  await failed;
+  assert.deepEqual(d.fallback,['a','b','bad']);
+  assert.deepEqual(progress,[1,2,3]);
+  assert.equal(stalls,1);
+  assert.equal(lanes.left,0);
+  lanes.close();
+  assert.equal(d.createRenderPipelineAsync,Device.prototype.createRenderPipelineAsync);
+});
 test('a failed shader frees its lane, wakes its twin and reports to its caller only',async()=>{
   const d=device(),lanes=shaderLanes(d,8);
   const bad=lanes.ahead(pipe('bad','shared')),twin=lanes.ahead(pipe('twin','shared'));

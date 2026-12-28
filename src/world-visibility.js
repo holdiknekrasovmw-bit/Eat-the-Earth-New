@@ -62,7 +62,9 @@ export function worldVisibility({renderer,scene,camera,lights,main,issue,expecte
     lights.hemi.intensity=.69;
     lights.moving=null;
     const shadow=lights.sun.shadow;
-    shadow.shadowNode=null;
+    // Three r187 only selects its built-in shadow if the custom node is
+    // undefined. A null override emits a literal "null" in the shader.
+    delete shadow.shadowNode;
     shadow.camera.layers.enable(0);
     shadow.needsUpdate=true;
     scene.environmentNode=null;
@@ -89,10 +91,21 @@ export function worldVisibility({renderer,scene,camera,lights,main,issue,expecte
     return failures.size>=3&&missing*2>=count&&reduce(backend.isWebGPUBackend?
       'WebGPU world shader fallback':'WebGL world shader fallback');
   }
+  // A render exception can happen only after Continue, when the regular
+  // draw path takes over from the loading passes. Use the original meshes
+  // and a single sun. The simulation, stroke log and camera stay intact.
+  function recover(){
+    if(!main||main.directGeometry)return false;
+    main.directGeometry=true;
+    main.stream=main.arrival=null;
+    reduce('Restored world lighting fallback');
+    issue('Restored world direct draw');
+    return true;
+  }
   // Some drivers accept every shader and silently draw nothing. Only
   // sample on frames where the centre ray hits an actual opaque surface.
   // A resize, a stale frame or an unavailable diagnostic is inconclusive.
-  let pending=false,read,empty=0,next=4;
+  let pending=false,read,empty=0,next=4,unlit=false;
   let done=!main||!backend.isWebGPUBackend||!backend.device?.createComputePipelineAsync;
   async function check(texture){
     pending=true;
@@ -108,11 +121,11 @@ export function worldVisibility({renderer,scene,camera,lights,main,issue,expecte
       if(++empty<2)return;
       empty=0;
       if(reduce('World depth fallback'))return;
-      if(!main.directGeometry){
+      if(!unlit){
         // Bypass the shared draw buffers and all comparison samplers.
         // The workbench spotlight casts shadows too. Exclude every
         // shadow light to give Three an unambiguous new shader key.
-        main.directGeometry=true;
+        unlit=main.directGeometry=true;
         scene.traverse(o=>{if(o.isLight&&o.castShadow)o.visible=false});
         lights.hemi.intensity=3.4;
         scene.environment=null;
@@ -137,5 +150,5 @@ export function worldVisibility({renderer,scene,camera,lights,main,issue,expecte
     const texture=backend.get(main.renderTarget.depthTexture).texture;
     if(texture&&texture.width>1&&texture.height>1)check(texture);
   }
-  return {inspect,frame};
+  return {inspect,frame,recover};
 }

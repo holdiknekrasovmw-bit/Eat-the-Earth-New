@@ -48,6 +48,17 @@ test('a voluntary retry survives pagehide without changing the URL or permanentl
   assert(!renderSession(host).recovering);
 });
 
+test('manual refresh after a frame interruption retries safely for one load without an automatic reload',()=>{
+  const host=tab(),s=renderSession(host);
+  s.clear();
+  assert(s.mark());
+  host.pagehide();
+  assert(!host.location.reloaded);
+  assert(renderSession(host).recovering);
+  host.pagehide();
+  assert(!renderSession(host).recovering);
+});
+
 test('embedded games can retry when storage is denied, retaining the room and fragment',()=>{
   const host=tab();
   Object.defineProperty(host,'sessionStorage',{get(){throw Error('unavailable')}});

@@ -31,6 +31,18 @@ function fixture({gpu=true,values=[]}={}){
   return {watch,state,mesh,scene,frames,depth,renderer,main,lights,issues};
 }
 
+test('a restored scene can stop using shared geometry once and retain a valid shadow',()=>{
+  const {watch,main,lights,state}=fixture();
+  main.stream=main.arrival={};
+  assert(watch.recover());
+  assert(!watch.recover());
+  assert(main.directGeometry);
+  assert.equal(main.stream,null);assert.equal(main.arrival,null);
+  assert.equal(lights.sun.shadow.shadowNode,undefined);
+  assert.equal(lights.sun.castShadow,true);
+  assert.equal(state.renewed,1);
+});
+
 test('stale shadow, hand and cinematic failures do not downgrade a working street',()=>{
   const {watch,state,mesh}=fixture();
   for(let i=0;i<8;i++){
@@ -49,7 +61,7 @@ test('widespread rejected pipelines renew the world once, keeping the sun and GP
   assert.equal(watch.inspect(),true);
   assert.equal(watch.inspect(),false);
   assert.equal(lights.sun.castShadow,true);
-  assert.equal(lights.sun.shadow.shadowNode,null);
+  assert.equal(lights.sun.shadow.shadowNode,undefined);
   assert.equal(lights.hemi.intensity,.69);
   assert.equal(state.detached,1);assert.equal(state.renewed,1);
   assert.deepEqual(issues,['WebGPU world shader fallback']);

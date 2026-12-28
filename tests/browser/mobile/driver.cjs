@@ -4,7 +4,7 @@ const [target='dist',tag='phone',test='first',device='iPhone 13',flags='',speed=
 const folder=path.resolve(target);
 const out=path.resolve(process.env.MOBILE_RESULTS||'mobile-results');
 assert(/^[a-zA-Z0-9_-]+$/.test(tag));
-assert(['first','hands','frame','link','memory','worker','late','ending','webgpu','world'].includes(test));
+assert(['first','hands','frame','link','memory','worker','late','ending','webgpu','world','excavation'].includes(test));
 assert(devices[device]?.hasTouch,'Choose a Playwright touch device');
 fs.mkdirSync(out,{recursive:true});
 const types={html:'text/html;charset=utf-8',webp:'image/webp',jpg:'image/jpeg',js:'text/javascript',bin:'application/octet-stream',mp3:'audio/mpeg'};
