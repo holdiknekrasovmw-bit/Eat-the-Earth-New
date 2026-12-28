@@ -1,0 +1,20 @@
+{
+  "name": "the-earth-is-cake",
+  "description": "A walkable, fully edible planet in Three.js, WebGPU and Rapier",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "build:playtest": "node build.cjs \"The Earth Is Cake - Scale Test.html\" --playtest",
+    "build:neighbors": "node build.cjs \"The Earth Is Cake - Neighbors.html\" --neighbors",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0",
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

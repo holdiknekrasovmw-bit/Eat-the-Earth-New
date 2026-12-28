@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+.DS_Store
+*.log
+/The Earth Is Cake*.html
+/Eat the Earth*.html
+/Bake.html
+/mobile-results/
+/tests/browser/*.jpg
+/tests/browser/*.mp4
+/tests/browser/*.wav
+/tests/browser/*.aac

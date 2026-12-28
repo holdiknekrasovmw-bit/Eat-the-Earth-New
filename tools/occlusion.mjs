@@ -1,0 +1,127 @@
+// Bake soft local contact into the four portrait meshes. Directions are
+// stratified over a sphere. Each view holds the nearest surface in actor
+// space, independent of the user's resolution, camera, and WebGPU backend.
+import {writeFileSync} from 'node:fs';
+import {Vector3,Box3} from 'three/webgpu';
+import {makeNeighbor} from '../src/neighbor-rig.js';
+import {neighbors} from '../src/neighbors.js';
+
+function paint(surfaces,radius,samples=72){
+  const N=672;
+  const range=new Box3(),v=new Vector3();
+  let count=0,length=0;
+  for(const o of surfaces){
+    const geometry=o.geometry;
+    geometry.computeBoundingBox();
+    range.union(geometry.boundingBox);
+    count+=geometry.attributes.position.count;
+    length+=geometry.index.count;
+  }
+  const origin=range.getCenter(v);
+  const scale=(N-6)/range.getSize(new Vector3()).length();
+  const index=new Uint32Array(length),data=new Float32Array(count*3),nor=data.slice();
+  const hit=new Float32Array(count),weight=new Float32Array(count);
+  let used=0,triangles=0;
+  for(const s of surfaces){
+    const g=s.geometry;
+    data.set(g.attributes.position.array,used*3);
+    nor.set(g.attributes.normal.array,used*3);
+    for(const i of g.index.array)index[triangles++]=used+i;
+    used+=g.attributes.position.count;
+  }
+  for(let j=0;j<count;j++){
+    const k=j*3;
+    data[k]-=origin.x;data[k+1]-=origin.y;data[k+2]-=origin.z;
+  }
+  const u=new Float32Array(count),v0=u.slice(),z=u.slice();
+  const depth=new Float32Array(N*N);
+  const right=new Vector3(),vertical=new Vector3(),view=new Vector3();
+  for(let sample=0;sample<samples;sample++){
+    const a=2.399963229728653*sample,y=1-2*(sample+.5)/samples,s=Math.sqrt(1-y*y);
+    view.set(s*Math.sin(a),y,s*Math.cos(a));
+    right.set(view.z,0,-view.x).normalize();
+    vertical.crossVectors(view,right);
+    depth.fill(-Infinity);
+    for(let i=0;i<count;i++){
+      const k=i*3,x=data[k],b=data[k+1],c=data[k+2];
+      u[i]=(x*right.x+c*right.z)*scale+N*.5;
+      v0[i]=(x*vertical.x+b*vertical.y+c*vertical.z)*scale+N*.5;
+      z[i]=x*view.x+b*view.y+c*view.z;
+    }
+    for(let i=0;i<length;i+=3){
+      const ia=index[i],ib=index[i+1],ic=index[i+2];
+      const ax=u[ia],bx=u[ib],cx=u[ic],ay=v0[ia],by=v0[ib],cy=v0[ic];
+      const left=Math.ceil(Math.min(ax,bx,cx)),rightmost=Math.floor(Math.max(ax,bx,cx));
+      const top=Math.ceil(Math.min(ay,by,cy)),bottom=Math.floor(Math.max(ay,by,cy));
+      if(left>rightmost||top>bottom)continue;
+      const e=bx-ax,f=by-ay,g=cx-ax,h=cy-ay;
+      const denom=e*h-f*g;
+      if(Math.abs(denom)<.0001)continue;
+      const du=h/denom,dv=-f/denom,dz1=z[ib]-z[ia],dz2=z[ic]-z[ia];
+      for(let j=top;j<=bottom;j++){
+        let m=(left-ax)*du-(j-ay)*g/denom,n=(left-ax)*dv+(j-ay)*e/denom;
+        for(let x=left;x<=rightmost;x++,m+=du,n+=dv){
+          if(m<0||n<0||m+n>1)continue;
+          const off=j*N+x;
+          depth[off]=Math.max(depth[off],z[ia]+m*dz1+n*dz2);
+        }
+      }
+    }
+    for(let i=0;i<count;i++){
+      const k=i*3;
+      const d=nor[k]*view.x+nor[k+1]*view.y+nor[k+2]*view.z;
+      if(d<=.041)continue;
+      const w=d*(1+.35*y);
+      weight[i]+=w;
+      const offset=Math.round(v0[i])*N+Math.round(u[i]);
+      const gap=depth[offset]-z[i]-1.25/(scale*d);
+      if(gap>0)hit[i]+=w*(.16+.84*Math.exp(-gap/radius));
+    }
+  }
+  for(let i=0;i<count;i++)hit[i]/=Math.max(weight[i],.001);
+  // Share the broad shadow with adjacent vertices but keep the
+  // discontinuity across a button, the line of a lip, or a crease.
+  for(let n=0;n<3;n++){
+    const old=hit.slice();
+    weight.fill(1);
+    for(let i=0;i<length;i+=3){
+      const a=index[i],b=index[i+1],c=index[i+2];
+      const q=.072;
+      hit[a]+=q*(old[b]+old[c]);weight[a]+=2*q;
+      hit[b]+=q*(old[a]+old[c]);weight[b]+=2*q;
+      hit[c]+=q*(old[a]+old[b]);weight[c]+=2*q;
+    }
+    for(let i=0;i<count;i++)hit[i]/=weight[i];
+  }
+  const result={};
+  let start=0;
+  for(const node of surfaces){
+    const n=node.geometry.attributes.position.count,bytes=Buffer.alloc(n);
+    for(let i=0;i<n;i++)bytes[i]=Math.round(Math.min(1,hit[start+i])*255);
+    result[node.name]=bytes.toString('base64');
+    start+=n;
+  }
+  return result;
+}
+const subset=process.argv.slice(2);
+const data=subset.length?(await import('../src/figure-shadows.js')).shadows:{};
+for(const {id} of neighbors){
+  if(subset.length&&!subset.includes(id))continue;
+  const a=makeNeighbor(id);
+  const meshes=(...ids)=>ids.map(name=>a.body.getObjectByName(name));
+  data[id]={
+    ...paint(meshes('Face','Profile'),101),
+    ...paint(meshes('Top'),73),
+    ...paint(meshes('Waist'),55)
+  };
+  // These guests remove their cap or visor at the birthday table.
+  // Their new hair changes the contact shadows above their eyes.
+  if(id==='hal'||id==='nia'){
+    const party=makeNeighbor(id,null,true);
+    data[id+'Birthday']=paint(['Face','Profile'].map(name=>party.head.getObjectByName(name)),101);
+  }
+  console.log('Baked',id);
+}
+const note='// Generated by node tools/occlusion.mjs from the articulated meshes.\n';
+writeFileSync(new URL('../src/figure-shadows.js',import.meta.url),note+'export const shadows='+JSON.stringify(data,null,2)+';\n');
+

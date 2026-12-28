@@ -1,0 +1,461 @@
+/* A clear sky behind the controls, with the sliced globe on the right. */
+.atTitle :is(#guide,#play,#stick){visibility:hidden!important;opacity:0;transition:none}
+#mainMenu{
+  --logo:min(36.6vw,60dvh);--action:clamp(190px,min(24vw,40dvh),438px);
+  --key:clamp(50px,min(5.45vw,8.7dvh),104px);
+  --type:clamp(21px,min(2.48vw,4.25dvh),48px);
+  position:fixed;inset:0;z-index:8;isolation:isolate;display:grid;
+  align-items:center;justify-items:start;text-align:center;color:var(--cream);
+  overflow:hidden;
+  background:radial-gradient(ellipse 78% 90% at 83% 105%,#4338808c,transparent 72%),
+    radial-gradient(ellipse 82% 110% at 68% 43%,#0b427c 0%,#071f4c 42%,#050f2c 75%,#060a20 100%);
+  outline:0;cursor:auto;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .19s ease-in,visibility 0s .2s;
+}
+.titleSky,.titleStars{position:absolute;inset:0;pointer-events:none}
+.titleSky{z-index:-2;overflow:hidden;background:radial-gradient(ellipse 80% 15% at 78% 70%,#835baa20,transparent)}
+.titleStars i{position:absolute;aspect-ratio:1;filter:drop-shadow(0 0 5px #aaf5ff)}
+.titleStars i::before{content:"";position:absolute;inset:0;background:#e2fcff;
+  clip-path:polygon(50% 0,59% 39%,100% 50%,59% 59%,50% 100%,41% 59%,0 50%,41% 39%)}
+.titleOrb{position:absolute;left:71%;top:51%;width:min(47vw,78dvh);aspect-ratio:1;translate:-50% -50%}
+.titleOrb::before,.titleOrb::after{content:"";position:absolute;pointer-events:none}
+.titleOrb::before{inset:-36%;background:radial-gradient(closest-side,#73eaff 47%,#1ab4ffad 55%,#1385f25c 63%,#486bf125 74%,transparent)}
+.titleOrb::after{inset:-11% 42% 54% -5%;background:radial-gradient(closest-side,#fff8d18f,#9af7ff47 24%,transparent 80%);mix-blend-mode:screen}
+.titleOrb :is(img,canvas){position:absolute;inset:0;display:block;width:100%;height:100%}
+.titleOrb:not(.turning) canvas,.titleOrb.turning img{visibility:hidden}
+.titleOrb b{position:absolute;aspect-ratio:1;clip-path:polygon(16% 9%,55% 0,69% 19%,92% 8%,100% 32%,83% 61%,88% 80%,45% 100%,10% 75%,0 51%);
+  background:radial-gradient(ellipse at 24% 23%,#ffda89,#d57837 35%,#95411e 48%,#512019 76%,#d46d36 90%)}
+@media(max-aspect-ratio:1/1){
+  .titleOrb{left:50%;top:48%;width:min(84vw,38dvh)}
+  #mainMenu.party .titleSky{opacity:.29}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.stillUI) .atTitle .titleOrb{animation:driftEarth 8s ease-in-out infinite}
+  :root:not(.stillUI) .atTitle .titleOrb b{animation:driftCrumb 7s ease-in-out infinite alternate}
+  :root:not(.stillUI) .atTitle .titleStars i{animation:titleSpark 5s ease-in-out infinite alternate}
+}
+@keyframes driftEarth{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.6%)}}
+@keyframes driftCrumb{to{transform:translate(60%,75%) rotate(97deg)}}
+@keyframes titleSpark{0%{opacity:.32;scale:.64}62%,100%{opacity:1;scale:1.1}}
+#mainMenu::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;
+  background:radial-gradient(ellipse 74% 115% at 12% 67%,#210d1edd 13%,#2613229e 52%,transparent 86%);
+  transition:opacity .18s}
+#mainMenu.party::before{opacity:1}
+.atTitle #mainMenu{visibility:visible;opacity:1;pointer-events:auto;transition:opacity .22s ease-out}
+#mainMenu .titleArt{position:relative;width:var(--logo);margin-left:max(calc(24.5vw - .5 * var(--logo)),env(safe-area-inset-left));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:clamp(20px,4.7dvh,76px);padding-bottom:3.6dvh;transform-origin:50% 55%;
+  translate:0 -9px;transition:translate .2s}
+.atTitle #mainMenu .titleArt{translate:none}
+.doorstep :is(#mainMenu,.titleArt,.titleArt h1){transition:none!important}
+#mainMenu h1{width:100%;position:relative;rotate:-2.4deg;transition:width .22s cubic-bezier(.23,.9,.31,1)}
+#mainMenu h1 img{display:block;width:100%;height:auto;pointer-events:none;
+  filter:drop-shadow(0 .56dvh 0 #50243dd9) drop-shadow(0 .3dvh .46dvh #291322aa)
+    drop-shadow(0 .5dvh 2dvh #1c091f4d)}
+.titleActions,.titleChoices,.titleParty{display:flex;flex-direction:column;align-items:center}
+.titleActions{width:var(--action);position:relative}
+.titleChoices{gap:clamp(12px,2dvh,31px);width:100%}
+#mainMenu button{font-family:var(--font);border-radius:var(--softCorner)}
+#mainMenu .titleKey{
+  --face:#ffe9b8;--side:#b87a5e;--fill:#fff2cb;--tilt:-1.2deg;
+  position:relative;isolation:isolate;width:100%;height:var(--key);flex:none;
+  font:700 var(--type)/1 var(--display);letter-spacing:-.022em;color:var(--ink);
+  gap:.46em;filter:drop-shadow(0 .17em .29em #230e226b);
+  transition:opacity .14s,filter .14s;white-space:nowrap;
+}
+#mainMenu .titleKey::before{
+  content:"";position:absolute;z-index:-1;inset:0;rotate:var(--tilt);
+  border-radius: .75em .61em .75em .57em / .6em .75em .55em .78em;
+  background:linear-gradient(174deg,var(--fill) 8%,var(--face) 88%);
+  box-shadow:0 .13em 0 var(--side),inset 0 .075em 0 #fff7;
+  pointer-events:none;transition:box-shadow .14s,translate .14s var(--ui-ease),scale .14s var(--ui-ease);
+}
+#mainMenu .titleKey .symbol{width:.93em;height:.93em}
+#mainMenu .titleKey .symbol,#menuBack .symbol{transition:translate .15s var(--ui-ease),rotate .15s var(--ui-ease)}
+#mainMenu .titleKey b{font-weight:inherit}
+#mainMenu .titleKey small{display:block;margin:.28em 0 0;font:650 clamp(11px,.43em,23px)/1.03 var(--font);
+  letter-spacing:.007em;color:#714643;font-variant-numeric:tabular-nums}
+#mainMenu #menuCoop,#mainMenu #menuJoin{--face:#f39c9c;--fill:#ffbdb5;--side:#a74557;--tilt:.73deg}
+#mainMenu #menuCoop{width:84%;font-size:calc(var(--type)*.8);height:calc(var(--key)*.84)}
+#mainMenu #menuCoop .symbol,#mainMenu #menuHost .symbol{width:1.14em;height:1.1em}
+/* Lift the painted face and keep the actual control in place. */
+#mainMenu .titleKey:enabled:focus-visible{outline:3px solid white;outline-offset:7px}
+@media(hover:hover){
+  #mainMenu .titleKey:enabled:hover{filter:brightness(1.055) drop-shadow(0 .21em .27em #270e226b)}
+  #menuBack:hover,#roomChip:hover{color:var(--brass)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  html:not(.stillUI) #mainMenu .titleKey:enabled:is(:hover,:focus-visible)::before{translate:0 -1px;scale:1.012}
+  html:not(.stillUI) #menuPlay:is(:hover,:focus-visible) .symbol{translate:.085em 0}
+  html:not(.stillUI) :is(#menuCoop,#menuHost):enabled:is(:hover,:focus-visible) .symbol{rotate:-4deg}
+  html:not(.stillUI) #menuBack:is(:hover,:focus-visible) .symbol{translate:-.13em 0}
+}
+#mainMenu .titleKey:enabled:active{opacity:1}
+#mainMenu .titleKey:enabled:active::before{box-shadow:0 .04em 0 var(--side),inset 0 .04em 0 #fff7}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.stillUI) #mainMenu .titleKey:enabled:active::before{translate:0 1px;scale:.996;transition-duration:.06s}
+}
+#mainMenu .titleParty:not([hidden]),#mainMenu .titleChoices:not([hidden]){animation:fadeIn .16s ease-out}
+#menuStatus{position:absolute;inset:auto -25% 0;transform:translateY(calc(100% + .62em));
+  font:600 clamp(14px,1.17vw,23px)/1.25 var(--font);text-shadow:var(--punch);text-wrap:balance;overflow-wrap:anywhere}
+#menuStatus:empty{display:none}
+#mainMenu:not(.party) #menuStatus{width:min(43vw,32em);inset:auto auto 0;align-self:center}
+/* The live status reports progress. Leave the pointer alone while the
+   world opens so the menu doesn't look like an unresponsive window. */
+#mainMenu[aria-busy=true] .titleActions button{opacity:.78}
+/* A queued tap turns the button itself into the load indicator. The
+   normal label, saved score and localized live status remain intact. */
+#menuPlay .launchMeter{display:none}
+#mainMenu.preparing #menuPlay{opacity:1}
+#mainMenu.preparing #menuPlay>:not(.launchMeter){display:none}
+#mainMenu.preparing #menuPlay .launchMeter{
+  display:flex;align-items:center;gap:.62em;width:81%;font-size:.86em;
+  font-variant-numeric:tabular-nums;letter-spacing:0}
+#menuPlay .launchMeter::after{content:attr(data-percent);min-width:2.5em;text-align:right}
+#menuPlay .launchMeter i{
+  display:block;flex:1;height:.54em;border-radius:2em;background:var(--ink);
+  overflow:hidden;box-shadow:0 1px 0 #fff9}
+#menuPlay .launchMeter i::before{
+  content:"";display:block;height:100%;width:var(--loaded,0%);border-radius:inherit;
+  background:linear-gradient(#ffc6b3,#f5828e);box-shadow:inset -2px 0 #fff2cb}
+/* Before the engine arrives there is no meaningful percentage yet. */
+#menuPlay .launchMeter[data-percent="0%"]::after{content:"…"}
+#menuPlay .launchMeter[data-percent="0%"] i::before{width:38%}
+@keyframes launchWait{to{transform:translateX(163%)}}
+@media(prefers-reduced-motion:no-preference){
+  #menuPlay .launchMeter:not([data-percent="0%"]) i::before{transition:width .16s linear}
+  #menuPlay .launchMeter[data-percent="0%"] i::before{animation:launchWait .82s ease-in-out infinite alternate}
+}
+#mainMenu #menuRetry{
+  --face:#f39c9c;--fill:#ffbdb5;--side:#a74557;--tilt:.73deg;
+  font-size:clamp(12px,calc(var(--type)*.61),22px);height:calc(var(--key)*.84);
+  white-space:normal;text-wrap:balance;line-height:1.07;opacity:1;padding-inline:.65em;
+}
+#mainMenu.party h1{width:min(69%,32dvh)}
+#mainMenu.party .titleArt{gap:2.45dvh}
+.titleParty{
+  gap:clamp(10px,1.84dvh,24px);width:clamp(278px,min(32vw,47dvh),484px);
+  line-height:1.3;text-shadow:var(--punch);
+}
+.titleParty h2{font:700 clamp(26px,min(3.1vw,5.2dvh),55px)/1 var(--display)}
+.titleParty p{max-width:24em;font:550 clamp(14px,min(1.24vw,2.05dvh),22px)/1.32 var(--font);
+  text-wrap:balance;color:#fff6e9}
+#mainMenu .titleParty .titleKey,#menuCode{
+  --tilt:-.58deg;font-size:calc(var(--type)*.76);height:clamp(45px,min(5.2vw,7.6dvh),79px);
+  text-shadow:none;
+}
+#menuForm{width:100%;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(4.3em,1fr);gap:clamp(9px,.8vw,20px)}
+#menuCode{
+  font:650 max(18px,calc(var(--type)*.76))/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:.13em;
+  background:#20151ccc;color:white;border:2px solid #fff2dc9e;border-radius:var(--softCorner);
+  text-align:center;padding:0 .2em 0 .33em;min-width:0;caret-color:var(--frost);transition:border-color .14s,box-shadow .14s;user-select:text;-webkit-user-select:text;
+}
+#menuCode::placeholder{font:560 max(15px,.77em)/1 var(--font);letter-spacing:.01em;color:#f4e3db}
+#menuCode:focus{border-color:var(--cream);outline-color:var(--frost);box-shadow:inset 0 0 0 2px #fff6e429}
+#mainMenu .titleParty .titleKey:enabled:focus-visible{outline-width:2px;outline-offset:4px}
+#menuJoin:disabled,#menuHost:disabled{opacity:.6}
+#menuBack{font-size:clamp(15px,1.35vw,25px);font-weight:670;gap:.54em;padding:.45em .85em;
+  color:var(--cream);text-shadow:var(--lit)}
+#menuBack .symbol{width:1.14em;height:1.14em;rotate:180deg;stroke-width:2.6;filter:var(--float)}
+/* Room code does not displace any HUD or pause controls. */
+#roomChip{position:absolute;top:calc(var(--top) + 3.45em);right:var(--right);
+  display:flex;align-items:center;gap:.39em;min-height:2.25em;padding:.34em .76em;
+  font:620 1em/1 var(--font);color:white;text-shadow:var(--lit);
+  border-radius:var(--softCorner);background:#271521b8;box-shadow:0 1px 4px #2b0b2021;
+  font-variant-numeric:tabular-nums}
+#play.done :is(#roomChip,#roomInvite){display:none}
+#roomChip b{border-left:1px solid var(--hair);letter-spacing:.062em;color:var(--vanilla);padding-left:.62em;margin-left:.29em}
+#roomChip .symbol{width:1.11em;height:1em;stroke-width:2.2}
+#roomInvite,#menuTitle{pointer-events:auto}
+.benchHeader :is(#menuTitle,#roomInvite){color:var(--cream);gap:7px;font-weight:650;padding:.4em 0;
+  font-size:max(.95em,12px);border-radius:.38em;text-shadow:var(--lit)}
+.benchHeader :is(#menuTitle,#roomInvite):hover{color:var(--jam)}
+#roomInvite .symbol,#menuTitle .symbol{width:1.12em;height:1.12em}
+@media(max-width:700px),(max-height:540px){
+  #roomChip{font-size:12px;gap:5px;min-height:31px;top:calc(var(--top) + 41px);padding:.3em .66em}
+  #roomChip .symbol:last-child{display:none}
+  #dialog.preferences #menuTitle{padding-inline:0;white-space:normal;line-height:1.13;justify-content:flex-start;text-align:left}
+  #roomInvite{max-width:51%;text-align:right;line-height:1.28}
+}
+@media(max-width:560px) and (min-height:541px){
+  #roomInvite{max-width:100%;text-align:left}
+}
+@media(max-width:385px){
+  /* Leave room for the full growth track even with a wide six-letter code. */
+  #roomChip{font-size:11px;padding-inline:4px;gap:3px;top:calc(var(--top) + 34px)}
+  #roomChip b{padding-left:4px;margin-left:1px;letter-spacing:.015em}
+  #roomChip svg:first-child{display:none}
+}
+@media(max-aspect-ratio:1/1){
+  #mainMenu{--logo:min(69vw,31dvh);--action:max(170px,min(65vw,36dvh));--key:clamp(48px,7.6dvh,94px);--type:clamp(23px,3.5dvh,44px);
+    justify-items:center;align-items:stretch}
+  #mainMenu .titleArt{margin-left:0;width:100%;justify-content:space-between;
+    padding:max(7.5dvh,58px,env(safe-area-inset-top)) 0 max(5.6dvh,env(safe-area-inset-bottom))}
+  #mainMenu h1{width:var(--logo)}
+  #mainMenu.party::before{background:linear-gradient(180deg,#23102063,#30182acc 37%,#221221cc)}
+  #mainMenu.party .titleArt{gap:3dvh;justify-content:center;padding-top:0;padding-bottom:max(4dvh,env(safe-area-inset-bottom))}
+  #mainMenu.party h1{width:min(64vw,31dvh)}
+  .titleParty{width:max(246px,min(80vw,46dvh));max-width:90vw}
+  #menuStatus{font-size:14px}
+  #mainMenu:not(.party) #menuStatus{width:calc(100vw - 32px)}
+  #mainMenu:not(.party):has(#menuStatus:not(:empty)) .titleArt{padding-bottom:max(7.1dvh,51px,env(safe-area-inset-bottom))}
+  #mainMenu.party .titleActions{width:95vw}
+  #mainMenu.party #menuStatus{inset-inline:2vw}
+  #mainMenu .titleParty .titleKey,#menuCode{font-size:max(17px,calc(var(--type)*.81));height:clamp(46px,6.72dvh,77px)}
+}
+@media(max-height:580px){
+  #mainMenu{--key:46px;--type:22px}
+  #mainMenu .titleArt{gap:3dvh}
+  #mainMenu.party .titleArt{gap:2.5dvh}
+  #mainMenu.party h1{width:24dvh}
+  .titleParty{gap:10px}
+  .titleParty p{font-size:13px}
+  #mainMenu .titleParty .titleKey,#menuCode{height:42px;font-size:17px}
+  #menuBack{font-size:14px}
+  #menuStatus{font-size:13px;inset-inline:-30%}
+}
+@media(max-height:485px){
+  #mainMenu.party h1{display:none}
+  #mainMenu.party .titleArt{padding-bottom:6dvh}
+  #mainMenu.party::before{background:#1d1324af}
+}
+@media(min-aspect-ratio:1/1) and (max-width:670px){
+  #mainMenu.party .titleArt{width:100%;margin-left:0}
+  #mainMenu.party::before{background:#241526c7}
+}
+@media(max-width:1120px),(max-height:675px){
+  #menuPlay:has(small:not([hidden])) .symbol{display:none}
+}
+@media(max-height:350px){
+  #mainMenu.party{align-items:safe center;overflow-y:auto;touch-action:pan-y}
+  #mainMenu.party .titleArt{padding-top:15px;padding-bottom:50px}
+  #mainMenu.party .titleParty{gap:6px}
+}
+/* Keep the Join target above a mobile keyboard, including landscape. */
+#mainMenu.typing::before{background:#211224db}
+#mainMenu.typing .titleArt{position:fixed;inset:var(--keys-top) 0 auto;
+  height:var(--keys-height);width:100%;margin:0;padding:0 0 2.4em;gap:0}
+#mainMenu.typing :is(h1,h2,#roomHow,#menuHost){display:none}
+#mainMenu.typing .titleActions{width:90vw}
+#mainMenu.typing #menuStatus{inset-inline:0}
+#mainMenu.typing #menuBack{font-size:14px}
+@media(prefers-reduced-motion:reduce){
+  #mainMenu,#mainMenu *{transition:none!important;animation:none!important}
+}
+
+
+/* Captions share the place setting's cream and quiet plum shadow. */
+.cakeDialogue,.streetDialogue{
+  position:fixed;z-index:7;inset:auto 3vw max(6.25dvh,env(safe-area-inset-bottom)) 3vw;
+  text-align:center;pointer-events:none;user-select:none;opacity:0;
+  font:625 clamp(18px,min(2.05vw,3.4vh),49px)/1.18 var(--font);
+  color:#fffdf6;letter-spacing:.002em;text-wrap:balance
+}
+.cakeDialogue span,.streetDialogue span{
+  display:inline-block;filter:drop-shadow(0 .07em .14em #1f102d8c);
+  max-width:34em;text-shadow:0 .06em .08em #201420d0;
+  background:#1a1325bb;border-radius:.23em;padding:.19em .48em .23em
+}
+.streetDialogue{
+  bottom:max(14.5dvh,105px);
+  font-size:clamp(15px,min(1.52vw,2.63vh),30px)
+}
+@media(max-width:1040px),(max-height:600px){.streetDialogue{bottom:max(21dvh,153px)}}
+@media(max-width:690px){.streetDialogue{bottom:calc(190px + env(safe-area-inset-bottom))}}
+@media(max-height:550px){.streetDialogue{inset:25dvh 4vw auto}}
+
+/* Keep the film titles legible on pale icing without covering the shot. */
+body.cakeIntro .cakeDialogue{
+  inset:auto 0 max(calc(var(--film-bar,0dvh) + 3.65dvh),env(safe-area-inset-bottom)) 0;
+  font-size:clamp(17px,min(1.86vw,3.09dvh),48px);
+  font-weight:630;letter-spacing:.005em;
+  padding-inline:4%;isolation:isolate;color:#fffdf5
+}
+body.cakeIntro .cakeDialogue:before{
+  content:"";position:absolute;inset:-10dvh 0 -3.65dvh;z-index:-1;
+  background:linear-gradient(transparent,#1d0d162e 41%,#160b1778 82%,#160b176c)
+}
+body.cakeIntro .cakeDialogue span{
+  background:none;padding:0;filter:none;text-wrap:balance;
+  text-shadow:0 .062em .169em #150817,0 .04em .05em #1f121b,0 .047em .43em #180d18b8
+}
+@media(max-aspect-ratio:3/4) {
+  body.cakeIntro .cakeDialogue{bottom:max(calc(var(--film-bar,0dvh) + 5.2dvh),env(safe-area-inset-bottom));padding-inline:8%;font-size:clamp(18px,5vw,31px)}
+  body.cakeIntro .cakeDialogue:before{bottom:-5.2dvh}
+}
+
+/* Native language lists retain platform keyboard and touch behavior. */
+#menuOptions{display:flex;align-items:center;gap:9px;pointer-events:auto}
+#menuOptions{position:absolute;right:max(20px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));z-index:2}
+#mainMenu:is(.typing,.choosingCharacter) #menuOptions{visibility:hidden}
+#dialog.preferences .benchHeader{display:grid;justify-items:start;justify-content:start;
+  grid-template-rows:auto auto;align-items:center;align-content:center;gap:4px}
+#dialog.preferences .benchHeader>:is(#roomInvite,#menuTitle,span){grid-column:1;grid-row:2;justify-self:start;text-align:left;max-width:100%;white-space:normal}
+.localePicker{position:relative;height:36px;display:inline-flex;align-items:center;
+  border-radius:28px;color:var(--cream);background:#29182cbb;border:1px solid #fff2cf66;
+  box-shadow:0 2px 4px #210a201c;font:600 14px/1.2 var(--font);
+  transition:background .14s,translate .14s}
+.localePicker:hover{background:#45263f;translate:0 -1px}
+.localePicker:focus-within{outline:2px solid var(--cream);outline-offset:3px}
+.localePicker>select{appearance:none;cursor:pointer;padding:0 26px 0 33px;height:100%;width:100%;
+  border:none;outline:0;color:inherit;font:inherit;background:transparent;border-radius:inherit;field-sizing:content}
+.localePicker>select option{color:CanvasText;background:Canvas;font-family:system-ui,sans-serif}
+.localePicker>svg{width:18px;height:18px;position:absolute;left:10px;pointer-events:none}
+.localePicker:after{content:'';width:5px;height:5px;position:absolute;right:11px;top:calc(50% - 4px);
+  border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;pointer-events:none}
+@media(max-width:940px),(max-height:500px){
+  .localePicker{height:32px;font-size:13px}
+  #menuOptions{top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+}
+@media(max-width:580px),(max-height:500px){
+  .localePicker{width:45px}
+  .localePicker>select{font-size:16px;opacity:0;padding:0}
+  .localePicker>svg{left:7px}
+  .localePicker:after{right:8px}
+}
+:root:lang(ja){--fallback:'Hiragino Sans','Yu Gothic',Meiryo}
+:root:lang(ko){--fallback:'Apple SD Gothic Neo','Malgun Gothic'}
+:root:lang(zh){--fallback:'PingFang SC','Microsoft YaHei'}
+:root:lang(ru),:root:lang(pl){--fallback:'Trebuchet MS',Arial}
+:root:not(:lang(en)){
+  --font:Outfit,var(--fallback,'Helvetica Neue'),system-ui,sans-serif;
+  --display:Sycamore,var(--font)}
+:root:not(:lang(en)) #mainMenu .titleChoices .titleKey{font-size:calc(var(--type) * .85);line-height:1.06}
+:root:not(:lang(en)) #mainMenu #menuJoin{font-size:clamp(14px,calc(var(--type) * .61),28px);padding-inline:4px}
+:root:not(:lang(en)) #dialog .keyList{align-content:safe center}
+:root:not(:lang(en)) .sugarTabs button{font-size:.8em}
+:root:not(:lang(en)) #dialog .benchHeader h2{font-size:clamp(23px,min(4.4dvh,3.6vw),55px)}
+:root:not(:lang(en)) #dialog .benchFoot{column-gap:clamp(6px,1.6vw,1.25em)}
+:root:not(:lang(en)) #dialog .benchFoot button{white-space:normal;line-height:1.12}
+:root:not(:lang(en)) #dialog .skill p{line-height:1.12;text-wrap:balance}
+:root:not(:lang(en)) #dialog .keyList dt{white-space:normal;line-height:1.13}
+@media(max-width:580px){
+  :root:not(:lang(en)) #dialog .sugarTabs button{font-size:clamp(9px,2.25vw,12px);min-width:0}
+  :root:not(:lang(en)) #dialog .sugarTabs button span{white-space:normal;line-height:1.06}
+}
+
+/* The same face stays beside the room controls if an invite skips Play. */
+.titleFooter{display:flex;width:max-content;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,26px);
+  margin-top:clamp(12px,2.3dvh,32px)}
+#mainMenu #menuCharacter{
+  border-radius:3em;color:var(--cream);font:680 clamp(16px,min(1.52vw,2.55dvh),30px)/1 var(--font);
+  gap:.54em;padding:.23em .66em .23em .25em;min-height:44px;flex:none;white-space:nowrap;
+  background:#291526c7;text-shadow:var(--lit);box-shadow:0 .12em .5em #270c2121}
+#menuCharacter .cameo{width:2.08em;height:2.08em;flex:none}
+#menuCharacter .symbol{width:1.03em;height:1.03em;stroke-width:2.8;transition:translate .15s var(--ui-ease)}
+#mainMenu.party #menuCharacter{font-size:clamp(14px,min(1.28vw,2.23dvh),24px)}
+#mainMenu.party .titleFooter{margin-top:clamp(8px,1.4dvh,20px)}
+#mainMenu #menuBack{white-space:nowrap}
+#mainMenu #menuCharacter:enabled:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+@media(hover:hover){
+  #mainMenu #menuCharacter:enabled:hover{background:#361a31eb;color:var(--vanilla)}
+  #menuCharacter:enabled:hover .symbol{translate:.13em 0}
+}
+@media(max-height:365px) and (min-aspect-ratio:1/1){
+  #mainMenu:not(.party){--logo:min(35vw,46dvh)}
+  #mainMenu:not(.party) .titleArt{gap:2.5dvh;padding-bottom:2dvh}
+}
+@media(max-width:370px),(max-height:420px){
+  #mainMenu.party #menuBack{padding-inline:.25em}
+  #mainMenu.party .titleFooter{gap:8px}
+}
+/* Keep New game secondary and off the one-tap path to Continue. */
+#mainMenu #menuNew{
+  gap:.42em;min-height:44px;padding:.5em .92em;border-radius:3em;
+  font:680 clamp(16px,min(1.52vw,2.55dvh),30px)/1.05 var(--font);
+  background:#291526c7;color:var(--cream);text-shadow:var(--lit);
+  box-shadow:0 .12em .5em #270c2121}
+#menuNew .symbol{width:1.12em;height:1.12em;flex:none}
+#mainMenu #menuNew:hover{background:#361a31eb;color:var(--vanilla)}
+#mainMenu #menuNew:focus-visible,#newRun button:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+#mainMenu .titleFooter:has(#menuNew:not([hidden])){gap:10px}
+@media(max-width:720px),(max-height:420px){
+  #mainMenu .titleFooter:has(#menuNew:not([hidden])) :is(#menuNew,#menuCharacter){font-size:14px}
+  #mainMenu .titleFooter:has(#menuNew:not([hidden])){gap:6px}
+  #mainMenu #menuNew{padding-inline:.72em}
+}
+#mainMenu #newRun{
+  width:min(420px,92vw);max-height:92dvh;margin:auto;overflow:auto;touch-action:pan-y;
+  color:var(--cream);text-align:center;padding:clamp(20px,4.3dvh,34px);
+  background:#392033;border:1px solid var(--hair);border-radius:28px 24px 26px 22px;
+  box-shadow:0 10px 45px #130d2680;font:500 18px/1.38 var(--font)}
+#newRun::backdrop{background:#100a26bf;backdrop-filter:blur(8px)}
+#newRun h2{font:700 clamp(28px,5dvh,40px)/1.08 var(--display)}
+#newRun p{color:var(--soft);margin:14px 0 26px;text-wrap:balance}
+#newRun div{display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+#newRun button{min-height:46px;padding:.64em 1.12em;font:700 18px/1.1 var(--font);background:#fff2e618;color:var(--cream)}
+#newRun #newStart{background:var(--sugar);box-shadow:var(--rim);color:var(--ink)}
+#newRun button:hover{filter:brightness(1.1)}
+#mainMenu.choosingCharacter>:not(#menuWardrobe){visibility:hidden}
+#menuWardrobe{
+  position:fixed;inset:0;margin:0;border:0;overflow:hidden;
+  width:100vw;height:100dvh;max-width:none;max-height:none;
+  padding:max(5dvh,env(safe-area-inset-top)) var(--right) max(6.5dvh,env(safe-area-inset-bottom)) var(--left);
+  color:var(--cream);text-align:center;outline:none;
+  font:620 clamp(14px,min(1.37vw,2.4dvh),30px)/1.15 var(--font);
+  background:radial-gradient(ellipse at 50% 38%,#5130516b,#210e21b8);
+}
+#menuWardrobe::backdrop{background:#25162299;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#menuWardrobe[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3.8dvh}
+#menuWardrobe h2{
+  font:700 clamp(23px,min(6.8vw,6.1dvh),84px)/1.05 var(--display);
+  letter-spacing:-.024em;text-wrap:balance;text-shadow:var(--punch)}
+#menuWardrobe .neighbors{width:min(90vw,155dvh,1920px);max-height:min(62dvh,49vw,790px)}
+#mainMenu #menuDone{width:auto;min-width:7em;height:clamp(43px,7.3dvh,82px);padding-inline:1.34em;
+  font-size:clamp(19px,min(2.1vw,3.7dvh),39px)}
+#menuDone .symbol{stroke-width:3}
+@media(max-aspect-ratio:1/1) and (min-height:480px){
+  #menuWardrobe .neighbors{width:min(90vw,71dvh);max-height:71dvh}
+  #menuWardrobe[open]{gap:2.35dvh}
+  #menuWardrobe h2{font-size:clamp(23px,6.8vw,51px)}
+}
+@media(max-height:480px){
+  #menuWardrobe{padding-block:max(3dvh,env(safe-area-inset-top)) max(4dvh,env(safe-area-inset-bottom))}
+  #menuWardrobe[open]{gap:2.6dvh}
+}
+@media(max-width:580px){
+  :root:not(:lang(en)) #mainMenu #menuJoin{font-size:clamp(13px,4.1vw,18px);padding-inline:4px}
+}
+
+/* Settings stays on the pause surface so opening and closing Controls
+   doesn't release pointer focus, start the clock or clear the game. */
+#dialog.controls #close kbd{display:none}
+.pauseOptions{
+  flex:1;min-height:0;width:min(100%,40em);margin-inline:auto;
+  display:grid;align-content:safe center;overflow-y:auto;padding:4px;
+  grid-auto-rows:clamp(53px,10.3dvh,92px);scrollbar-width:thin;
+  font:635 clamp(16px,1.43vw,24px)/1.18 var(--font);animation:openScene .17s ease-out}
+.pauseOptions>*{
+  display:flex;align-items:center;justify-content:flex-start;gap:1em;padding:0 1em;
+  border-top:1px solid var(--hair);color:var(--paper);font:inherit;letter-spacing:-.015em}
+.pauseOptions>:last-child{border-bottom:1px solid var(--hair)}
+.pauseOptions .symbol,#dialog .pauseOptions #toggleSound .symbol{height:1.38em;width:1.38em;flex:none;color:var(--brass);stroke-width:2}
+.pauseOptions>button:is(:hover,:focus-visible),.languageRow:focus-within{
+  background:#fff3e616;border-radius:10px;color:var(--cream)}
+.pauseOptions>button:is(#controls,#graphics):after{
+  content:'';margin-left:auto;margin-right:.37em;width:.46em;height:.46em;
+  border:solid var(--brass);border-width:0 .15em .15em 0;transform:rotate(-45deg)}
+#toggleSound kbd{font-size:.66em}
+#toggleSound i{width:2.36em;margin-left:auto;border-radius:1em;padding:.17em;
+  background:#31192780;box-shadow:inset 0 0 0 1px #fff8;transition:background .15s}
+#toggleSound i:before{content:'';display:block;width:1em;height:1em;border-radius:50%;
+  background:var(--paper);box-shadow:0 1px 3px #210d2466;transition:transform .15s}
+#toggleSound[aria-pressed=true] i{background:var(--sugar);box-shadow:var(--rim)}
+#toggleSound[aria-pressed=true] i:before{transform:translateX(100%)}
+.languageRow .localePicker{width:auto;max-width:57%;min-width:0;margin-left:auto;
+  height:2.25em;font-size:max(14px,.82em)}
+.languageRow .localePicker>svg{display:none}
+.languageRow .localePicker>select{opacity:1;font-size:inherit;padding:0 1.7em 0 .85em;text-overflow:ellipsis}
+@media(max-width:540px),(max-height:540px){
+  .pauseOptions>*{padding:0 .42em;gap:.66em}
+  .pauseOptions{grid-auto-rows:clamp(41px,10.75dvh,64px)}
+  .languageRow .localePicker>select{padding-left:.6em}
+}
+@media(max-height:410px) and (min-width:541px){
+  .pauseOptions{grid-template-columns:1fr 1fr;column-gap:4%;width:100%}
+  .pauseOptions>:nth-last-child(2){border-bottom:1px solid var(--hair)}
+}
+@media(max-height:410px){
+  #dialog.preferences .benchHeader,#dialog.controls .benchHeader{flex-basis:39px}
+  #dialog.preferences .benchHeader>h2{display:none}
+}
