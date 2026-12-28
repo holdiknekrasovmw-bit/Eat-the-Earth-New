@@ -28,8 +28,13 @@ const portions=[
 ].map(([size,count])=>[Math.log(size),-Math.log(count)/3]);
 export function servingSize(s,unit=1,players=1){
   const span=biteSize(s,unit);
-  if(players>1||s*unit<=13||s*unit>=3280000)return span;
-  const at=Math.log(s*unit);
+  const size=s*unit;
+  if(players>1)return span;
+  // Solo players reach the cake server at ~2.91× and the carving fork
+  // at ~4.32×. Widen new servings between them, not the saved cuts.
+  if(size>3&&size<4.3)return span*(1+.08*fade(3,3.35,size)*fade(4.3,3.8,size));
+  if(size<=13||size>=3280000)return span;
+  const at=Math.log(size);
   let i=1;
   while(at>portions[i][0])i++;
   const [a,x]=portions[i-1],[b,y]=portions[i];
