@@ -119,6 +119,7 @@ export function journey(query){
   const score={book,get cal(){return here.cal},get bites(){return here.events.length}};
   const route={here,book,score,lab,preview,version,place:earth,
     get canSave(){return !personal&&canSave},
+    get temporary(){return !!store.temporary||!!globalThis.__cakeTabSave&&!globalThis.__cakeKept},
     get stale(){return storage&&!storage.current()},
     get guest(){return !!personal},
     selectCharacter(id){

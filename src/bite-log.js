@@ -125,7 +125,11 @@ export function biteLog(storage){
   function read(){
     if(!saved)return null;
     const data=JSON.parse(saved);
-    if(!data?.pages)return data;
+    if(data?.pages===undefined){
+      if(data?.count!==undefined&&data.count!==data.here?.events?.length)throw Error('Incomplete bite history');
+      return data;
+    }
+    if(!Array.isArray(data.pages)||new Set(data.pages).size!==data.pages.length)throw Error('Invalid bite history');
     const events=[];
     for(const id of data.pages){
       const chunk=decodePage(storage.getItem(prefix+id));

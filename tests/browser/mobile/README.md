@@ -19,6 +19,7 @@ WEBKIT=1 COLD_SHADER=5011 node tests/browser/mobile/driver.cjs dist cold webgpu 
 WEBKIT=1 GPU_FAULT=pipeline node tests/browser/mobile/driver.cjs dist blocked webgpu "iPhone 13"
 WEBKIT=1 GPU_FAULT=fence node tests/browser/mobile/driver.cjs dist delayed webgpu "iPhone 13"
 WEBKIT=1 GPU_FAULT=worker node tests/browser/mobile/driver.cjs dist workerfail webgpu "iPhone 13"
+node tests/browser/mobile/driver.cjs dist handoff handoff "Pixel 7"
 WEBKIT=1 node tests/browser/mobile/driver.cjs dist frame frame "iPhone 13" gl
 DELAYED=1 node tests/browser/mobile/driver.cjs dist expired frame "iPhone 13" gl
 node tests/browser/mobile/driver.cjs dist retry link "iPhone 13" gl

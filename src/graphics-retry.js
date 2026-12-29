@@ -1,4 +1,4 @@
-import {worldKey,stampKey,openLocal,readCopy,installCopy,copyValues} from './keep.js';
+import {worldKey,stampKey,saveTime,pendingReset,openLocal,readCopy,installCopy,copyValues} from './keep.js';
 import {biteLog} from './bite-log.js';
 
 // A graphics reload replaces the iframe. Keep a separate, tab-scoped
@@ -6,11 +6,16 @@ import {biteLog} from './bite-log.js';
 // for this on an explicit retry, never on the frame or scoop paths.
 export function browserCopy(host=globalThis){
   const local=openLocal(host),tab=openLocal(host,'sessionStorage');
-  if(!tab?.getItem(worldKey))return local;
+  if(!tab?.getItem(worldKey)){
+    if(pendingReset(tab)&&saveTime(tab)>saveTime(local))return tab;
+    return local;
+  }
   const saved=readCopy(tab);
-  if(!saved)return local;
+  // Keep an unreadable checkpoint visible to the recovery path. A host
+  // may still supply its missing pages; never mistake it for a first visit.
+  if(!saved)return local?.getItem(worldKey)||pendingReset(local)?local:tab;
   if(!local)return tab;
-  const at=Number(local.getItem(stampKey))||0,head=local.getItem(worldKey);
+  const at=saveTime(local),head=local.getItem(worldKey);
   // A newer committed run or an intentional reset in another tab wins.
   const newerReset=!head&&at>saved.at;
   const current=head&&at>=saved.at&&readCopy(local);
@@ -23,9 +28,18 @@ export function browserCopy(host=globalThis){
 }
 
 export async function protectReload(route,store,host=globalThis){
-  if(route.lab||route.guest||!route.score.bites)return true;
+  // An explicitly unsaved run must never become a recovery checkpoint
+  // over a real game that wasn't reachable when the title opened.
+  if(host.__cakeWithoutSave||route.lab||route.guest||!route.score.bites)return true;
   const tab=openLocal(host,'sessionStorage');
-  const matches=copy=>copy&&copy.count===route.score.bites&&copy.cal===route.score.cal;
+  function matches(copy){
+    if(!copy||copy.count!==route.score.bites||copy.cal!==route.score.cal)return false;
+    // A purchase or change of tool does not change either total.
+    if(route.canSave!==false)return true;
+    const previous=JSON.parse(copy.text).here;
+    return ['fork','picks','character','seenTools'].every(key=>
+      JSON.stringify(previous[key])===JSON.stringify(route.here[key]));
+  }
   let copy;
   try{
     // Never copy a stale tab on top of a newer run or a confirmed reset.

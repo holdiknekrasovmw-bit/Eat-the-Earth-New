@@ -1,4 +1,4 @@
-import {gather,worldKey,readCopy} from './keep.js';
+import {gather,worldKey,readCopy,openLocal} from './keep.js';
 import {browserCopy} from './graphics-retry.js';
 
 // A standalone page opens synchronously. On Patch, wait for the slot
@@ -16,6 +16,7 @@ else globalThis.__cakeDoor=new Promise((resolve,reject)=>{
     active=false;
     clearTimeout(timer);
     notice?.remove();
+    if(kept)kept.tab=openLocal(globalThis,'sessionStorage');
     globalThis.__cakeKept=kept||null;
     globalThis.__cakeLocalFallback=!kept&&!!mine;
     try{open();resolve()}catch(error){reject(error)}

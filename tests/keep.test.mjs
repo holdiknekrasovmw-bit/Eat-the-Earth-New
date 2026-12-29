@@ -218,3 +218,193 @@ test('an intentional reset beats an old graphics checkpoint',async()=>{
   local.removeItem(worldKey);local.setItem(stampKey,124);
   assert.equal(biteLog(browserCopy(host)).read(),null);
 });
+
+test('a stale tab cannot resurrect a world reset by a second tab',async()=>{
+  const site=around(),local=own(),a=await open(site,local),old=biteLog(a);
+  old.write(4,world(4));await a.settled();
+  const b=await open(site,local),now=biteLog(b);
+  now.read();assert(now.clear());await b.settled();
+  old.write(4,world(5),true);
+  assert.equal(local.getItem(worldKey),null);
+  assert.throws(()=>old.write(4,world(5)),/Another tab/);
+  assert.equal(biteLog(await open(site,local)).read(),null);
+});
+
+test('a late backup page does not overwrite a newer commit in another tab',async()=>{
+  const site=around(),local=own(),a=await open(site,null);
+  biteLog(a).write(4,world(pageSize+tail));await a.settled();
+  const page=site.page(),get=page.get;
+  page.get=async key=>{
+    if(key.includes('.cuts.')){
+      biteLog(local).write(4,world(81));
+      local.setItem(stampKey,String(a.stamp+1));
+    }
+    return get(key);
+  };
+  const b=mirrored(await gather(page,local));await b.settled();
+  assert.equal(biteLog(local).read().count,81);
+  assert.equal(biteLog(b).read().count,81);
+  assert.equal(biteLog(await open(site,null)).read().count,81);
+});
+
+test('a damaged local page is replaced even when both save headers agree',async()=>{
+  const site=around(),local=own(),a=await open(site,local),here=world(pageSize+tail);
+  biteLog(a).write(4,here);await a.settled();
+  local.setItem([...local.map.keys()].find(k=>k.includes('.cuts.')),'corrupt');
+  const b=await open(site,local);
+  assert.deepEqual(biteLog(b).read().here,here);
+  assert.deepEqual(biteLog(local).read().here,here);
+});
+
+test('a truncated save cannot report only the unsealed tail as a complete game',async()=>{
+  const local=own();
+  biteLog(local).write(4,world(pageSize+tail));
+  const data=JSON.parse(local.getItem(worldKey));
+  delete data.pages;
+  local.setItem(worldKey,JSON.stringify(data));
+  assert.throws(()=>biteLog(local).read(),/Incomplete/);
+});
+
+test('quota failure on the timestamp cannot orphan a committed page',async()=>{
+  const site=around(),local=own(),a=await open(site,local),log=biteLog(a);
+  log.write(4,world(10));await a.settled();
+  site.down=true;log.write(4,world(11));await a.settled();
+  const set=local.setItem;
+  local.setItem=(k,v)=>{if(k===stampKey)throw Error('QuotaExceededError');set(k,v)};
+  try{log.write(4,world(pageSize+tail))}catch{}
+  assert([11,pageSize+tail].includes(biteLog(local).read().count));
+});
+
+test('an intentional offline reset survives the next launch without restoring the previous run',async()=>{
+  const site=around(),local=own(),a=await open(site,local),log=biteLog(a);
+  log.write(4,world(18));await a.settled();
+  site.down=true;assert(log.clear());await a.settled();
+  site.down=false;
+  const b=await open(site,local);await b.settled();
+  assert.equal(biteLog(b).read(),null);
+  assert.equal(biteLog(await open(site,null)).read(),null);
+});
+
+test('a timestamp without a confirmed reset cannot delete a backup',async()=>{
+  const site=around(),local=own(),a=await open(site,null);
+  biteLog(a).write(4,world(19));await a.settled();
+  local.setItem(stampKey,String(a.stamp+77));
+  const b=await open(site,local);await b.settled();
+  assert.equal(biteLog(b).read().count,19);
+  assert.equal(biteLog(await open(site,null)).read().count,19);
+});
+
+test('graphics retry in Play without saving never promotes a temporary game',async()=>{
+  const {browserCopy,protectReload}=await import('../src/graphics-retry.js');
+  const host={localStorage:own(),sessionStorage:own(),__cakeWithoutSave:true};
+  const route={here:world(3),score:{bites:3,cal:1},version:4,canSave:false};
+  const site=around(),a=await open(site,null);
+  biteLog(a).write(4,world(600));await a.settled();
+  await protectReload(route,host.localStorage,host);
+  assert.equal(host.sessionStorage.getItem(worldKey),null);
+  const b=await open(site,browserCopy(host));await b.settled();
+  assert.equal(biteLog(b).read().count,600);
+  assert.equal(biteLog(await open(site,null)).read().count,600);
+});
+
+test('conflicting graphics preferences cannot disable world saves in a storage-blocked frame',async()=>{
+  const site=around(),a=await open(site,null),b=await open(site,null);
+  a.setItem('graphics','high');await a.settled();
+  b.setItem('graphics','low');
+  biteLog(b).write(4,world(25));await b.settled();
+  assert.equal(b.failure,null);
+  assert.equal(biteLog(await open(site,null)).read().count,25);
+});
+
+test('when copies have different damaged pages, combine intact pages and preserve the latest tail',async()=>{
+  const site=around(),local=own(),a=await open(site,local),log=biteLog(a);
+  const here=world(2*pageSize+tail);log.write(4,here);await a.settled();
+  const keys=[...local.map.keys()].filter(k=>k.includes('.cuts.'));
+  local.removeItem(keys[0]);
+  const page=site.page();await page.get(keys[1]);await page.set(keys[1],{text:'broken'});
+  const b=await open(site,local);await b.settled();
+  assert.deepEqual(biteLog(b).read().here,here);
+  assert.deepEqual(biteLog(await open(site,null)).read().here,here);
+});
+
+test('a damaged page in a newer local game can be restored without rolling back the last scoops',async()=>{
+  const site=around(),local=own(),a=await open(site,local);
+  biteLog(a).write(4,world(pageSize+tail));await a.settled();
+  const old=biteLog(local),here=old.read().here;
+  here.events.push(bite(574));here.cal+=12;old.write(4,here);
+  local.setItem(stampKey,String(a.stamp+1));
+  local.removeItem([...local.map.keys()].find(k=>k.includes('.cuts.')));
+  const b=await open(site,local);await b.settled();
+  assert.deepEqual(biteLog(b).read().here,here);
+  assert.deepEqual(biteLog(await open(site,null)).read().here,here);
+});
+
+for(const mode of ['blocked','quota','full during a scoop','full on the header']){
+  test('reload while the host is still writing, frame storage '+mode,async()=>{
+    const {browserCopy}=await import('../src/graphics-retry.js');
+    const site=around(),host={sessionStorage:own(),localStorage:mode==='blocked'?null:mode==='quota'?own(1):own()};
+    const bridge=site.page();
+    let release;
+    const gate=new Promise(done=>{release=done});
+    const set=bridge.set;
+    bridge.set=async(...args)=>{await gate;return set(...args)};
+    const a=mirrored({...await gather(bridge,browserCopy(host)),tab:host.sessionStorage});
+    const log=biteLog(a),here=world(pageSize+tail-1);
+    log.write(4,here);
+    if(mode==='full during a scoop')host.localStorage.setItem=()=>{throw Error('QuotaExceededError')};
+    if(mode==='full on the header'){
+      const set=host.localStorage.setItem;
+      host.localStorage.setItem=(k,v)=>{if(k===worldKey)throw Error('QuotaExceededError');set(k,v)};
+    }
+    here.events.push(bite(200));here.cal+=347;log.write(4,here);
+    const next=browserCopy(host);
+    try{
+      assert.deepEqual(biteLog(next).read()?.here,here);
+      const b=await open(site,next);await b.settled();
+      assert.deepEqual(biteLog(await open(site,null)).read()?.here,here);
+    }finally{release();await a.settled()}
+  });
+}
+
+test('a rejected save from another tab cannot win on the next reload',async()=>{
+  const {browserCopy}=await import('../src/graphics-retry.js');
+  const site=around(),host={sessionStorage:own()};
+  const a=await open(site,null),b=mirrored({...await gather(site.page(),null),tab:host.sessionStorage},()=>Date.now()+600);
+  biteLog(a).write(4,world(150));await a.settled();
+  biteLog(b).write(4,world(1));await b.settled();
+  assert.equal(b.failure,'conflict');
+  const returned=await open(site,browserCopy(host));await returned.settled();
+  assert.equal(biteLog(returned).read().count,150);
+  assert.equal(biteLog(await open(site,null)).read().count,150);
+});
+
+test('a reset in temporary storage survives a reload while the host is offline',async()=>{
+  const {browserCopy}=await import('../src/graphics-retry.js');
+  const site=around(),host={sessionStorage:own()};
+  const a=mirrored({...await gather(site.page(),null),tab:host.sessionStorage}),log=biteLog(a);
+  log.write(4,world(15));await a.settled();
+  site.down=true;assert(log.clear());await a.settled();site.down=false;
+  const b=await open(site,browserCopy(host));await b.settled();
+  assert.equal(biteLog(b).read(),null);
+  assert.equal(biteLog(await open(site,null)).read(),null);
+});
+
+test('a damaged tab checkpoint cannot silently open as an empty first visit',async()=>{
+  const {browserCopy}=await import('../src/graphics-retry.js');
+  const host={sessionStorage:own(),localStorage:own()},site=around();
+  biteLog(host.sessionStorage).write(4,world(pageSize+tail));
+  host.sessionStorage.removeItem([...host.sessionStorage.map.keys()].find(k=>k.includes('.cuts.')));
+  await assert.rejects(open(site,browserCopy(host)),/Incomplete/);
+  assert.equal(site.writes,0);
+});
+
+test('a graphics retry preserves an unsynced upgrade with the same scoop count and calories',async()=>{
+  const {browserCopy,protectReload}=await import('../src/graphics-retry.js');
+  const host={sessionStorage:own(),localStorage:own()},here=world(230);
+  here.picks=['wide'];here.fork='ember';
+  biteLog(host.localStorage).write(4,here);
+  here.picks.push('wide');here.fork='golden';
+  const route={here,version:4,canSave:false,score:{bites:here.events.length,cal:here.cal}};
+  assert(await protectReload(route,host.localStorage,host));
+  assert.deepEqual(biteLog(browserCopy(host)).read().here,here);
+});

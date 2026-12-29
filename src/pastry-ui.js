@@ -193,7 +193,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
     const won=here.ratio>=1;
     $('atlas').title='Your size · '+sizeText(route.absolute)+' · Earth eaten · '+percent(here.ratio);
     $('atlas').setAttribute('aria-label',$('atlas').title+'. Open world (G)');
-    if(route.canSave||route.guest)warned=false;
+    if((route.canSave&&!route.temporary)||route.guest)warned=false;
     else if(!route.lab&&!warned&&state.bites&&!won){
       warned=true;collectionUI.hide();notice('Save failed. Keep this tab open.');
     }
@@ -294,7 +294,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
       route.preview&&!here.events.length?'Full size. Earth is still intact.':'All size milestones reached.';
     const total=Math.min(100,100*Math.log(here.size)/Math.log(planetHeight));
     const saves=route.preview?'Scale test · Progress stays in this tab.':
-      route.guest?'The host saves this world.':route.canSave?'Saved in this browser.':'Progress stays in this tab.';
+      route.guest?'The host saves this world.':route.canSave&&!route.temporary?'Saved in this browser.':'Progress stays in this tab.';
     const position=location();
     paper.innerHTML=tabs('places')+`<header class="benchHeader"><h2>Your Earth</h2><span>${sub}</span></header>
       <div class="worldPage">

@@ -18,6 +18,12 @@ module.exports=async({page,ev,assert,load,wait,snap,log,read,dir,data})=>{
   await page.keyboard.press('u');await wait(330);
   await snap('upgrades',false);
   await page.locator('#resumeBites').click();
+  // A returning player may be looking at sky or an already empty spot.
+  if(!await ev('lane.game.allowed(lane.game.pick(.5,.5))')){
+    await page.keyboard.down('ArrowDown');
+    try{await page.waitForFunction('lane.game.allowed(lane.game.pick(.5,.5))',null,{timeout:4000})}
+    finally{await page.keyboard.up('ArrowDown')}
+  }
   assert(await ev('lane.game.allowed(lane.game.pick(.5,.5))'));
   await page.keyboard.down('e');
   await page.waitForFunction('lane.route.score.bites>'+n,null,{timeout:30000});

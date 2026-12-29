@@ -2,7 +2,7 @@
 // keeps it in localStorage. On Patch the game is a frame inside another
 // site, and Safari empties a frame's own storage when it closes. There
 // the page around the game keeps a second copy, in storage of its own.
-import {storageKey as worldKey,biteLog} from './bite-log.js';
+import {storageKey as worldKey,biteLog,pageSize,decodePage} from './bite-log.js';
 export {worldKey};
 export const stampKey=worldKey+'.at';
 const settingsKey='settings';
@@ -85,7 +85,7 @@ export function readCopy(storage){
     if(![1,2,3,4].includes(data?.version)||!Array.isArray(h?.events)||!(h.size>=1)||
        ![h.size,h.ratio,h.cal,h.volume].every(Number.isFinite)||
        !h.events.every(e=>e&&typeof e.key==='string'))return null;
-    return {text,at:Number(storage.getItem(stampKey))||0,count:h.events.length,cal:h.cal};
+    return {text,at:saveTime(storage),count:h.events.length,cal:h.cal};
   }catch{return null}
 }
 
@@ -119,6 +119,23 @@ export function copyValues(from,text){
   return values;
 }
 
+// A reset is explicit. An orphaned timestamp (e.g. after storage eviction)
+// must never be allowed to erase a backup.
+const resetPrefix='reset:';
+export function saveTime(local){
+  const raw=local?.getItem(stampKey);
+  const time=Number(raw?.startsWith(resetPrefix)?raw.slice(resetPrefix.length):raw);
+  return Number.isFinite(time)?time:0;
+}
+export function pendingReset(local){
+  return !local?.getItem(worldKey)&&local?.getItem(stampKey)===resetPrefix+saveTime(local);
+}
+function mark(local,at,reset=false){
+  // The header has committed. Never roll its pages back if the separate
+  // timestamp cannot be updated (for instance, on the last byte of quota).
+  try{local.setItem(stampKey,(reset?resetPrefix:'')+at)}catch{}
+}
+
 // Runs before the title. Compare the two copies and take the newer.
 export async function gather(saves,local=openLocal(),current=()=>true){
   const box=vault(saves),values=new Map();
@@ -126,13 +143,13 @@ export async function gather(saves,local=openLocal(),current=()=>true){
   if(!current())return null;
   try{for(const [k,v] of Object.entries(JSON.parse(settings?.text??'{}')))
     if(typeof v==='string'&&k!==worldKey&&k!==stampKey&&!isPage(k))values.set(k,v)}catch{}
-  const mine=local?.getItem(worldKey)??null,at=Number(local?.getItem(stampKey))||0;
+  const mine=local?.getItem(worldKey)??null,at=saveTime(local);
   const kept={box,local,values,behind:false,at:Math.max(at,remote?.at||0)};
-  const useLocal=()=>{
-    // An orphaned timestamp isn't an instruction to erase a backup.
-    kept.behind=!!mine&&(!remote||at>remote.at);
+  const reset=!mine&&at&&pendingReset(local);
+  if(reset&&(!remote||at>remote.at)){
+    kept.behind=true;
     return kept;
-  };
+  }
   if(remote?.text===null&&(!mine||remote.at>=at)){
     if(local)try{
       local.removeItem(worldKey);local.setItem(stampKey,String(kept.at));
@@ -141,35 +158,61 @@ export async function gather(saves,local=openLocal(),current=()=>true){
     return kept;
   }
   if(!remote&&!mine)return kept;
-  // On a normal return the copies agree. Missing pages must still be
-  // fetched before Continue, even when the two timestamps match.
-  if(mine&&mine===remote?.text&&at===remote.at){
-    try{if(pagesOf(mine).every(k=>local.getItem(k)!==null))return kept}catch{}
-  }
+  // Identical headers do not prove the pages still decode correctly.
   const own=mine&&readCopy(local);
-  if(own&&(!remote||at>=remote.at))return useLocal();
+  if(own&&(!remote||at>=remote.at)){
+    kept.behind=!remote||at>remote.at;
+    return kept;
+  }
+
+  // Sealed pages are immutable. Try the newest header first, recovering
+  // individual pages from either store, before reverting to an older tail.
   const theirs=remote?.text;
-  try{
-    if(typeof theirs!=='string')throw Error('Missing save record');
-    const list=await Promise.all(pagesOf(theirs).map(async key=>[key,(await box.take(key))?.text??local?.getItem(key)]));
-    if(!current())return null;
-    const source=new Map([...list,[worldKey,theirs]]);
-    if(!readCopy({getItem:k=>source.get(k)}))throw Error('Incomplete saved game');
+  const candidates=mine&&at>=kept.at?[mine,theirs]:[theirs,mine];
+  const fetched=new Map();
+  let error=Error('Incomplete saved game');
+  for(const text of new Set(candidates)){
+    if(typeof text!=='string')continue;
+    if(text===mine&&own)return kept;
+    const source=new Map([[worldKey,text]]);
+    let repaired=false;
+    try{
+      const keys=pagesOf(text);
+      for(const key of keys)if(!fetched.has(key))fetched.set(key,box.take(key));
+      const rows=await Promise.all(keys.map(key=>fetched.get(key)));
+      if(!current())return null;
+      for(const [i,key] of keys.entries()){
+        const page=rows[i]?.text,other=local?.getItem(key);
+        if(other&&other!==page&&!validPage(page)){
+          source.set(key,other);repaired=true;
+        }else source.set(key,page);
+      }
+      if(!readCopy({getItem:k=>source.get(k)}))throw Error('Incomplete saved game');
+    }catch(e){
+      if(!current())return null;
+      error=e;continue;
+    }
+    // A user can save or reset in another tab while the page reads wait.
+    if(local&&(local.getItem(worldKey)!==mine||saveTime(local)!==at))return gather(saves,local,current);
     for(const [k,v] of source)values.set(k,v);
-  }catch(error){
-    if(!current())return null;
-    if(own)return kept;
-    throw error;
+    kept.behind=repaired||text!==theirs||kept.at>remote.at;
+    if(local){
+      if(!installCopy(local,values,kept.at))kept.local=null;
+      else for(const [k,v] of values)if(k!==worldKey&&!isPage(k))try{local.setItem(k,v)}catch{}
+    }
+    return kept;
   }
-  if(local){
-    if(!installCopy(local,values,remote.at))kept.local=null;
-    else for(const [k,v] of values)if(k!==worldKey&&!isPage(k))try{local.setItem(k,v)}catch{}
-  }
-  return kept;
+  throw error;
+}
+function validPage(text){
+  try{
+    const events=decodePage(text);
+    return events.length===pageSize&&events.every(e=>typeof e?.key==='string');
+  }catch{return false}
 }
 
 export function mirrored(kept,clock=Date.now){
-  const {box,values}=kept,sets=new Map(),drops=new Set();
+  const {box,values,tab}=kept,sets=new Map(),drops=new Set();
   let {local,at}=kept,working=null,failure=null,wait=0;
   const settings=()=>JSON.stringify(Object.fromEntries([...values].filter(([k])=>k!==worldKey&&!isPage(k))));
   function queue(key,job){
@@ -187,8 +230,16 @@ export function mirrored(kept,clock=Date.now){
         wait=0;
       }catch(error){
         const code=error?.code;
+        // A different tab changed a preference. Its settings win without
+        // stranding the unrelated world and cut pages behind that write.
+        if(code==='save_conflict'&&key===settingsKey)continue;
         if(code==='save_conflict'||code==='storage_unavailable'||code==='no_patch'||++wait>6){
           failure=code==='save_conflict'?'conflict':'gone';
+          // A losing tab may have written its own private checkpoint.
+          // It must not outrank the accepted host revision on reload.
+          if(failure==='conflict'&&local)try{
+            if(saveTime(local)===at&&local.getItem(worldKey)===(values.get(worldKey)??null))mark(local,0);
+          }catch{}
           sets.clear();drops.clear();return;
         }
         // Newer text may be waiting already. Keep that instead.
@@ -202,7 +253,23 @@ export function mirrored(kept,clock=Date.now){
     if(failure)return;
     working??=work().finally(()=>{working=null;if(!failure&&(sets.size||drops.size))run()});
   }
-  function here(action){
+  // The host writes asynchronously. If browser storage is blocked or
+  // fills up, keep the last complete commit across an immediate reload.
+  // Healthy browsers still write only one local copy per scoop.
+  function switchToTab(pending){
+    if(!tab||tab===local)return false;
+    try{
+      if(pending||values.has(worldKey)){
+        // A page may already have been sealed when the header hit quota.
+        const source=pending?new Map(values).set(worldKey,pending):values;
+        if(!installCopy(tab,source,at))return false;
+      }else if(tab.getItem(worldKey))return false;
+      local=tab;
+      return true;
+    }catch{return false}
+  }
+  if(!local)switchToTab();
+  function here(action,pending){
     if(!local)return;
     try{action()}catch{
       // Preserve the committed world on disk. Read its immutable pages
@@ -211,20 +278,21 @@ export function mirrored(kept,clock=Date.now){
         const text=local.getItem(worldKey);
         if(text)for(const [k,v] of copyValues(local,text))if(!values.has(k))values.set(k,v);
       }catch{}
+      if(switchToTab(pending))try{if(!pending)action();return}catch{}
       local=null;
     }
   }
   const api={
     keys:prefix=>settingKeys(prefix,local,values),
     getItem(key){
-      if(local)try{const v=local.getItem(key);if(v!==null)return v}catch{}
+      if(local)try{const v=local.getItem(key);if(v!==null||key===worldKey)return v}catch{}
       return values.get(key)??null;
     },
     setItem(key,text){
       text=String(text);
       if(failure==='conflict'&&key===worldKey)throw Error('Another tab has saved this world');
       if(key===worldKey)at=Math.max(clock(),at+1);
-      here(()=>{local.setItem(key,text);if(key===worldKey)local.setItem(stampKey,String(at))});
+      here(()=>{local.setItem(key,text);if(key===worldKey)mark(local,at)},key===worldKey?text:null);
       if(failure&&!local)throw Error('Nothing here can keep a save');
       values.set(key,text);
       if(key===worldKey)queue(key,{text,extra:{at}});
@@ -234,7 +302,8 @@ export function mirrored(kept,clock=Date.now){
     removeItem(key){
       if(failure==='conflict'&&key===worldKey)throw Error('Another tab has saved this world');
       if(key===worldKey)at=Math.max(clock(),at+1);
-      here(()=>{local.removeItem(key);if(key===worldKey)local.setItem(stampKey,String(at))});
+      here(()=>{local.removeItem(key);if(key===worldKey)mark(local,at,true)});
+      if(failure&&!local&&key===worldKey)throw Error('Nothing here can keep a reset');
       values.delete(key);
       if(key===worldKey)return queue(key,{text:null,extra:{at}});
       if(!isPage(key))return queue(settingsKey,{text:settings()});
@@ -242,6 +311,7 @@ export function mirrored(kept,clock=Date.now){
     },
     async settled(){while(working)await working},
     get failure(){return failure},
+    get temporary(){return !!failure&&(!local||local===tab)},
     get stamp(){return at}
   };
   if(kept.behind){
@@ -250,15 +320,15 @@ export function mirrored(kept,clock=Date.now){
     if(text!==null)try{pages=pagesOf(text)}catch{}
     for(const key of pages){const page=api.getItem(key);if(page!==null)queue(key,{text:page})}
     at=Math.max(at,1);queue(worldKey,{text,extra:{at}});
-    here(()=>local.setItem(stampKey,String(at)));
+    if(local)mark(local,at,text===null);
   }
   return api;
 }
 
-function stampFallback(key){
+function stampDirect(key,reset=false){
   if(key!==worldKey||!globalThis.__cakeLocalFallback)return;
   const local=directStorage();
-  local.setItem(stampKey,String(Math.max(Date.now(),(Number(local.getItem(stampKey))||0)+1)));
+  try{mark(local,Math.max(Date.now(),saveTime(local)+1),reset)}catch{}
 }
 const directStorage=()=>globalThis.__cakeTabSave?globalThis.sessionStorage:globalThis.localStorage;
 const direct={
@@ -267,7 +337,7 @@ const direct={
     if(key===worldKey&&globalThis.__cakeWithoutSave)throw Error('Save unavailable');
     return directStorage().getItem(key);
   },
-  setItem(key,text){directStorage().setItem(key,text);stampFallback(key)},
-  removeItem(key){directStorage().removeItem(key);stampFallback(key)}
+  setItem(key,text){directStorage().setItem(key,text);stampDirect(key)},
+  removeItem(key){directStorage().removeItem(key);stampDirect(key,true)}
 };
 export const store=globalThis.__cakeKept?mirrored(globalThis.__cakeKept):direct;
