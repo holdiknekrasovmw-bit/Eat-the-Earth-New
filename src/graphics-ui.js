@@ -45,7 +45,7 @@ export function mountGraphics(current,features,gpu,apply){
       <small>${gpu?'WebGPU':'WebGL2'}</small>
       ${button('graphicsClose','Close',icon('x'))}</header>
     <div class="graphicsBody">
-      ${row('preset','Preset',Object.keys(presets),'<small id="graphicsCustom" hidden>Custom</small>')}
+      ${row('preset','Preset',['Auto',...Object.keys(presets)],'<small id="graphicsCustom" hidden>Custom</small>')}
       ${row('scale','Render scale',[70,85,100],'<small id="graphicsSize"></small>')}
       ${row('shadows','Shadows',['Low','Medium','High'])}
       ${features.temporal?toggle('temporal','Temporal anti-aliasing'):''}
@@ -63,11 +63,13 @@ export function mountGraphics(current,features,gpu,apply){
   let draft,sessionOnly=false;
   function dimensions(){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
-    const ratio=pixelRatio(w,h,devicePixelRatio,features.maxPixels,draft.scale);
-    find('Size').textContent=Math.floor(w*ratio)+' × '+Math.floor(h*ratio);
+    const ratio=pixelRatio(w,h,devicePixelRatio,features.maxPixels,draft.scale,draft.auto?features.leastPixels:0);
+    const native=pixelRatio(w,h,devicePixelRatio,features.maxPixels,100);
+    const percent=draft.auto?Math.round(100*ratio/native)+'% · ':'';
+    find('Size').textContent=percent+Math.floor(w*ratio)+' × '+Math.floor(h*ratio);
   }
   function sync(){
-    const preset=graphicsPreset(draft,features);
+    const preset=draft.auto?'Auto':graphicsPreset(draft,features);
     for(const input of inputs){
       const value=input.name==='preset'?preset:draft[input.name];
       input.checked=input.type==='checkbox'?value:input.value===String(value);
@@ -76,16 +78,22 @@ export function mountGraphics(current,features,gpu,apply){
     dimensions();
     find('Cancel').textContent=sessionOnly?'Close':'Cancel';
     find('Warning').hidden=!sessionOnly;
-    find('Apply').disabled=sessionOnly&&Object.keys(draft).every(k=>current[k]===draft[k]);
+    find('Apply').disabled=sessionOnly&&Object.keys({...current,...draft}).every(k=>current[k]===draft[k]);
   }
+  const automatic=()=>({...features.automatic(),auto:true});
   function reset(){
     draft={...current};
     panel.querySelector('.graphicsBody').scrollTop=0;
     sync();
   }
   panel.addEventListener('change',({target})=>{
-    if(target.name==='preset')draft={...presets[target.value]};
-    else draft[target.name]=target.type==='checkbox'?target.checked:target.name==='scale'?Number(target.value):target.value;
+    if(target.name==='preset')draft=target.value==='Auto'?automatic():{...presets[target.value],auto:false};
+    else{
+      // Start from what is on screen. Automatic steps can lie between
+      // the choices offered here.
+      if(draft.auto)Object.assign(draft,{auto:false,scale:[70,85,100].find(n=>n>=draft.scale)});
+      draft[target.name]=target.type==='checkbox'?target.checked:target.name==='scale'?Number(target.value):target.value;
+    }
     sync();
   });
   // Game shortcuts listen on window and the title listens on document.
@@ -93,7 +101,7 @@ export function mountGraphics(current,features,gpu,apply){
   panel.addEventListener('close',reset);
   find('Close').addEventListener('click',()=>panel.close());
   find('Cancel').addEventListener('click',()=>panel.close());
-  find('Reset').addEventListener('click',()=>{draft={...presets[features.defaultPreset||'Quality']};sync()});
+  find('Reset').addEventListener('click',()=>{draft=automatic();sync()});
   find('Apply').addEventListener('click',()=>{
     apply(draft);
     sessionOnly=!saveGraphics(current);
@@ -104,4 +112,6 @@ export function mountGraphics(current,features,gpu,apply){
   reset();
   document.body.appendChild(panel);
   if(wanted){wanted=false;panel.showModal()}
+  // The picture can change by itself between visits to the panel.
+  return {refresh(){if(!panel.open)reset()},get open(){return panel.open}};
 }

@@ -12,11 +12,20 @@ export function graphicsPreset(values,features={}){
   return Object.keys(presets).find(name=>Object.keys(presets[name]).every(key=>
     features[key]===false||values[key]===presets[name][key]))||'Custom';
 }
+const requestedPreset=query=>{
+  const requested=query?.get('quality')?.trim().toLowerCase();
+  return Object.keys(presets).find(name=>name.toLowerCase()===requested);
+};
+// Until the player applies settings of their own, the game picks them.
+export function automaticGraphics(query){
+  if(requestedPreset(query))return false;
+  if(query?.get('quality')?.trim().toLowerCase()==='auto')return true;
+  try{return !store.getItem(storageKey)}catch{return true}
+}
 export function readGraphics(query,fallback='Quality'){
   // A launch link can pick a preset before the first frame. Only Apply
   // in the graphics panel should replace this device's saved settings.
-  const requested=query?.get('quality')?.trim().toLowerCase();
-  const preset=Object.keys(presets).find(name=>name.toLowerCase()===requested);
+  const preset=requestedPreset(query);
   if(preset)return {...presets[preset]};
   const values={...presets[fallback]};
   try{
@@ -28,17 +37,22 @@ export function readGraphics(query,fallback='Quality'){
   return values;
 }
 export function saveGraphics(values){
-  try{store.setItem(storageKey,JSON.stringify(values));return true}
+  // No saved settings means automatic, as on a first visit.
+  try{
+    if(values.auto)store.removeItem(storageKey);
+    else store.setItem(storageKey,JSON.stringify(values,Object.keys(presets.Quality)));
+    return true;
+  }
   catch{return false}
 }
 export function shadowSize(budget,quality){
   const fraction={Low:.4,Medium:.68,High:1}[quality];
   return Math.max(1,Math.round(budget*fraction));
 }
-export function pixelRatio(w,h,device,maxPixels,scale){
+export function pixelRatio(w,h,device,maxPixels,scale,least=0){
   // Apply the percentage to both axes after capping for the device.
   // Keep at least a single pixel if the viewport is temporarily tiny.
   const native=Math.min(device,Math.sqrt(maxPixels/(w*h)));
   // Three rounds down. Avoid losing a row to e.g. 720 * .7 = 503.999999.
-  return Math.max(1/Math.min(w,h),scale===100?native:native*(scale/100)+Number.EPSILON);
+  return Math.max(1/Math.min(w,h),Math.min(native,Math.sqrt(least/(w*h))),scale===100?native:native*(scale/100)+Number.EPSILON);
 }

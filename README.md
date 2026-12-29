@@ -13,7 +13,7 @@ Start beside the red hatchback on Sycamore Lane. Follow the same car, its street
 
 ## Remix Eat the Earth
 
-This is the source for [Eat the Earth 1.2.38](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
+This is the source for [Eat the Earth 1.2.39](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
 
 Use **Remix** on the game page, or run `pch remix jakey/eat-the-earth` and clone your new project with `pch clone`. In the cloned folder, use Node.js 24 and npm.
 
@@ -87,7 +87,7 @@ Choose **New game** below Continue or See results on the home screen, or in **Es
 
 Choose **Language** for English, Spanish, Brazilian Portuguese, French, German, Italian, Polish, Russian, Japanese, Korean or Simplified Chinese. The menus, subtitles and hints follow your selection. Spoken dialogue stays in English.
 
-**Graphics** opens from the title screen or **Settings**. Phones, tablets and low-memory devices start in **Performance**. Other computers start in **Quality**. **Balanced** renders at 85% resolution and **Performance** at 70%. Adjust individual settings for a custom mix. The choice stays on this device. To start in a specific preset before the first draw, append `?quality=balanced`, `?quality=performance` or `?quality=quality` to the game URL. This overrides the stored preference for the current launch. Select **Apply** in the graphics panel to save a change.
+**Graphics** opens from the title screen or **Settings**. **Auto** adjusts resolution, shadows, effects and grass density as you play. It remembers a stable setting on this device. The percentage beside the render size shows the current scale. Choosing a manual preset or your own settings turns Auto off. You can switch it back on in the same panel. **Balanced** renders at 85% resolution and **Performance** at 70%. Adjust individual settings for a custom mix. The choice stays on this device. To start in a specific preset before the first draw, append `?quality=auto`, `?quality=balanced`, `?quality=performance` or `?quality=quality` to the game URL. This overrides the stored preference for the current launch. Select **Apply** in the graphics panel to save a change.
 
 **Continue** reuses parts of the street and props that this browser has already rebuilt. The cache fills in the background. A new device or a browser that has cleared the cache needs to rebuild the scene from the saved game. On smaller devices, old cuts in long saves use fewer triangles inside the cake. Their outlines, scoring and collision checks stay the same.
 

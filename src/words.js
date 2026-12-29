@@ -42,6 +42,7 @@ Playing as|Juegas con|Jogando com|Tu joues avec|Du spielst als|Stai giocando con
 Switch anytime. You keep your size, tools and upgrades.|Cambia cuando quieras. Conservas tu tamaño, utensilios y mejoras.|Troque quando quiser. Você mantém tamanho, utensílios e melhorias.|Change quand tu veux. Tu gardes ta taille, tes ustensiles et tes bonus.|Wechsle jederzeit. Größe, Besteck und Upgrades bleiben erhalten.|Cambia quando vuoi. Manterrai la tua taglia, gli utensili e i potenziamenti.|Zmieniaj postać do woli. Rozmiar, przybory i ulepszenia zostają.|Меняй персонажа в любой момент. Рост, приборы и улучшения сохранятся.|いつでも交代できます。大きさ、道具、強化はそのままです。|언제든 바꿀 수 있어요. 크기와 도구, 강화 효과는 그대로 유지돼요.|随时都能换角色，体型、餐具和升级效果都会保留。
 Graphics|Gráficos|Gráficos|Graphismes|Grafik|Grafica|Grafika|Графика|グラフィック|그래픽|画面
 Preset|Ajuste|Perfil|Préréglage|Profil|Profilo|Profil|Профиль|プリセット|프리셋|预设
+Auto|Automático|Automático|Auto|Auto|Automatico|Auto|Авто|自動|자동|自动
 Performance|Rendimiento|Desempenho|Fluidité|Leistung|Prestazioni|Wydajność|Скорость|動作優先|성능 우선|性能优先
 Balanced|Equilibrado|Equilibrado|Équilibré|Ausgewogen|Bilanciato|Balans|Баланс|バランス|균형|均衡
 Quality|Calidad|Qualidade|Qualité|Qualität|Qualità|Jakość|Качество|画質優先|화질 우선|画质优先

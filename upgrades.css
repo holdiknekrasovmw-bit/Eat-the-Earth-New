@@ -833,6 +833,10 @@
 #graphicsPanel #graphicsCustom{color:var(--frost)}
 .graphicsChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:64%;flex:none;
   border-radius:var(--softCorner);padding:4px;gap:3px;background:#230e2575}
+/* Four presets. Let the longer names take the room that Auto leaves. */
+.graphicsChoices:has(label:nth-child(4)){grid-template-columns:repeat(4,auto)}
+@media(min-width:741px){.graphicsChoices:has(label:nth-child(4)){width:76%}}
+@media(max-width:360px){.graphicsChoices:has(label:nth-child(4)) span{font-size:.78em}}
 .graphicsChoices label,label.graphicsRow{position:relative;cursor:pointer;touch-action:manipulation}
 .graphicsRow input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .graphicsChoices span{display:grid;place-content:center;text-align:center;min-height:2.45em;

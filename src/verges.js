@@ -54,11 +54,11 @@ export function streetVerges(scene,lawn){
     for(const [a,b] of runs)strip(sign,side,a+.03,b-.03,40.15,42.22,G-.018);
     strip(sign,side,.03,halfX-.03,crossZ+4.30,crossZ+6.29,G-.006);
   }
-  function detail(pos){
+  function detail(pos,density=1){
     for(const {box,field} of fields){
       const d=box.distanceToPoint(pos);
       const fraction=.9*fade(25,7,d)+.1*fade(43,21,d);
-      lawnDetail(field,fraction);
+      lawnDetail(field,fraction*density);
     }
   }
   detail(V());

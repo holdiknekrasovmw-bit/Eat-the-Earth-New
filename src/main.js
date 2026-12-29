@@ -2,7 +2,8 @@ import {ordinaryTargets} from './webkit.js';
 import {door} from './front-door.js';
 import {startShaders} from './start-shaders.js';
 import {readStreetCapture,uploadStreetCapture} from './street-capture.js';
-import {pixelRatio,readGraphics,shadowSize,presets,graphicsPreset} from './graphics.js';
+import {pixelRatio,readGraphics,shadowSize,presets,graphicsPreset,automaticGraphics} from './graphics.js';
+import {autoQuality,qualityLadder,leastPixels,firstLevel,graphicsCard,recallQuality,rememberQuality,forgetQuality} from './auto-quality.js';
 import {distantScenery} from './distant-scenery.js';
 import {constrainedDevice,renderSession,discardScene} from './render-session.js';
 import {mountGraphics} from './graphics-ui.js';
@@ -132,9 +133,23 @@ async function start(){
     try{nav?.suspend()}finally{recoveryScreen(message)}
   }
   const recovering=session.recovering||q.has('safeGraphics');
-  const limited=recovering||constrainedDevice(matchMedia('(pointer:coarse)').matches,navigator);
+  // A computer which couldn't keep up last time, even at the smallest
+  // picture, opens the lighter world made for phones. The same saves and
+  // cuts fit both.
+  const auto=!recovering&&automaticGraphics(q),past=auto?recallQuality():null;
+  const phone=constrainedDevice(matchMedia('(pointer:coarse)').matches,navigator);
+  const light=!phone&&!!past?.light;
+  const limited=recovering||phone||light,crowded=limited&&!light;
   const defaultPreset=limited?'Performance':'Quality';
   const graphics=recovering?{...presets.Performance}:readGraphics(q,defaultPreset);
+  const levels=qualityLadder(light?'light':limited?'phone':'desktop');
+  const quality=autoQuality({levels,level:levels.findIndex(l=>l.name===past?.level),slow:phone?24:undefined});
+  let lawn=1;
+  function automatic(){
+    Object.assign(graphics,quality.level.values);lawn=quality.level.lawn;
+  }
+  quality.on=graphics.auto=auto;
+  if(auto)automatic();
   const lite=limited||q.has('lite')||matchMedia('(max-width:740px)').matches;
   const defaults={
     defaultPreset,limited,
@@ -144,6 +159,7 @@ async function start(){
     lite,glow:!recovering&&!q.has('noglow'),ambient:!limited&&!q.has('noao'),aoScale:Number(q.get('ao'))||(lite?.46:.65),
     shadow:recovering?1536:Number(q.get('shadow'))||(limited?2048:lite?3584:6656),
     probe:recovering?128:Number(q.get('probe'))||(lite?128:256),
+    leastPixels:leastPixels(phone||recovering),
     maxPixels:recovering?700000:q.has('full')?18000000:limited?900000:lite?1100000:2140000
   };
   // Film composites already-resolved images over the entire canvas.
@@ -177,7 +193,11 @@ async function start(){
   await device;
   if(stopped)return;
   const gpu=!!renderer.backend.isWebGPUBackend;
-  door.reportReady=()=>reports?.world(timing,gpu?'WebGPU':'WebGL2',graphicsPreset(graphics),limited,recovering);
+  door.reportReady=()=>reports?.world(timing,gpu?'WebGPU':'WebGL2',graphics.auto?quality.level.name:graphicsPreset(graphics),limited,recovering,graphics.auto);
+  if(auto&&!past.level&&!limited){
+    quality.begin(firstLevel(graphicsCard(renderer.backend)));
+    automatic();
+  }
   defaults.sceneSamples=composite&&aa&&!renderer.backend.compatibilityMode?4:renderer.samples;
   defaults.temporal=gpu&&aa;
   if(!gpu){defaults.ambient=false;defaults.shadow=Math.min(6144,defaults.shadow)}
@@ -195,8 +215,8 @@ async function start(){
     const d=renderer.backend.device;
     if(!gpu||!d||q.has('raw')||q.has('nolanes')||Object.hasOwn(d,'createRenderPipelineAsync'))return null;
     // A retry uses only the main WebGPU device, without extra workers.
-    const cores=limited?Math.min(4,navigator.hardwareConcurrency||4):undefined;
-    return shaderLanes(d,limited?3:undefined,recovering||q.has('nocrew')?null:shaderCrew(d,{cores}),
+    const cores=crowded?Math.min(4,navigator.hardwareConcurrency||4):undefined;
+    return shaderLanes(d,crowded?3:undefined,recovering||q.has('nocrew')?null:shaderCrew(d,{cores}),
       {onStall:()=>reports?.issue('Shader queue stalled')});
   }
   const lanes=openLanes();
@@ -225,7 +245,7 @@ async function start(){
   let previousWidth,previousHeight,previousRatio;
   function resize(){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
-    const ratio=pixelRatio(w,h,devicePixelRatio,defaults.maxPixels,graphics.scale);
+    const ratio=pixelRatio(w,h,devicePixelRatio,defaults.maxPixels,graphics.scale,graphics.auto?defaults.leastPixels:0);
     if(limited){
       // Changing pixel ratio and viewport separately reallocates the
       // canvas twice during phone rotation, often under memory pressure.
@@ -294,7 +314,7 @@ async function start(){
   if(restoring&&options.threaded&&!q.has('noearly')&&(!lite||limited)){
     // Match the small restore pool, even on phones reporting 8+ cores.
     // Preparing the first damaged prop can overlap the camera and tools.
-    const cores=limited?Math.min(3,navigator.hardwareConcurrency||2):navigator.hardwareConcurrency;
+    const cores=crowded?Math.min(3,navigator.hardwareConcurrency||2):navigator.hardwareConcurrency;
     options.earlyProps=startPropReplay(route.here.events,ordered,cores);
   }
   const orbit=sphereWalk(map,geo,options);
@@ -366,7 +386,7 @@ async function start(){
     cuts.ground.prepareView(camera.position);
     world.wind?.settle(game.active);
     lights.moving?.update(world.wind.time);
-    world.detail(camera.position);
+    world.detail(camera.position,lawn);
     lights.update(camera,orbit.sky,pipeline.params,cuts.ground);
     if(lights.sun.shadow.needsUpdate)lights.moving?.local?.reset();
     // The center ray, world and contact lens stay aligned throughout a bite.
@@ -410,7 +430,7 @@ async function start(){
     level.party?.step(dt);game.flush(dt);
     level.story?.step(dt);
   }
-  let interrupted=false,phase;
+  let interrupted=false,phase,stepped=0,drawn=0;
   function frame(now){
     if(stopped)return;
     try{
@@ -443,11 +463,27 @@ async function start(){
     // same active time per second as a fast one.
     const clockDt=Math.max(0,(now-last)*.001),dt=Math.min(.065,clockDt);last=now;
     if(!busy){
+      const next=quality.sample(clockDt*1000,{
+        // Menus, loading and the first shaders say little about play.
+        active:!behind&&!document.hidden&&!level.menu?.open&&!game.ui.open&&!panel.open,
+        canRise:!level.intro?.playing,step:stepped,draw:drawn});
+      if(quality.settled&&(quality.level.name!==rememberedLevel||quality.struggling&&!rememberedLight)){
+        rememberedLevel=quality.level.name;
+        rememberedLight=quality.struggling;
+        rememberQuality(rememberedLevel,rememberedLight);
+      }
+      if(next){
+        applyGraphics({...next.values,auto:true},next.lawn);
+        panel.refresh();
+      }
+      const begun=performance.now();
       if(behind&&!turns.live(level.menu?.open||level.intro?.playing?4:2)&&++behind.frames>2)settled();
       step(dt,clockDt);
+      const simulated=performance.now();
       phase='draw';
       // Finish shader warmup, then leave the opaque title alone on the GPU.
       if(behind||!level.menu?.open)draw();
+      stepped=simulated-begun;drawn=performance.now()-simulated;
       phase='visibility';
       if(!level.menu?.open&&!level.intro?.playing)visibility.frame();
       phase='metrics';
@@ -487,17 +523,20 @@ async function start(){
       return true;
     }finally{busy=false}
   }
-  const level=window.lane=Object.assign(door.level,{timing,game,cuts,scene,camera,nav,renderer,options,lights,pipeline,probe,world,map,place,route,
+  const level=window.lane=Object.assign(door.level,{timing,quality,game,cuts,scene,camera,nav,renderer,options,lights,pipeline,probe,world,map,place,route,
     view:nav.view,draw,renderAt,step,ready:false,info});
   // Registered after leaving() so that the last save is committed first.
   if(limited)window.addEventListener('pagehide',event=>{
     if(discardScene(event,level))stopped=true;
   });
   const features=pipeline.effects?defaults:{...defaults,temporal:false,glow:false,ambient:false};
-  mountGraphics(graphics,features,gpu,draft=>{
-    const rescale=draft.scale!==graphics.scale;
-    reports?.graphics(graphicsPreset(draft,features));
-    Object.assign(graphics,draft);
+  features.automatic=()=>quality.level.values;
+  let rememberedLight=light,rememberedLevel=quality.level.name;
+  function applyGraphics(draft,density=1){
+    // The pixel floor only applies to automatic settings.
+    const rescale=draft.scale!==graphics.scale||!!draft.auto!==!!graphics.auto;
+    reports?.graphics(draft.auto?quality.level.name:graphicsPreset(draft,features),!!draft.auto);
+    Object.assign(graphics,draft);lawn=density;
     const width=shadowSize(defaults.shadow,graphics.shadows);
     if(width!==options.shadow){
       options.shadow=width;
@@ -507,6 +546,12 @@ async function start(){
     }
     pipeline.effects?.(graphics);
     if(rescale)resize();
+  }
+  const panel=mountGraphics(graphics,features,gpu,draft=>{
+    // Asking for automatic again also gives the full scenery another try.
+    if(draft.auto&&!graphics.auto)forgetQuality();
+    quality.on=draft.auto;
+    applyGraphics(draft,draft.auto?quality.level.lawn:1);
   });
   if(typeof __BAKE_LIGHT__!=='undefined'&&__BAKE_LIGHT__){
     const {bakeLight}=await import('../tools/bake-light.mjs');

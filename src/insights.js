@@ -46,7 +46,7 @@ export function insights(route,sdk,now=()=>performance.now()){
   const loaded=score.bites;
   let attempt=0,mode='solo',path=loaded?'resume':'new',phase='Menu';
   let requested=0,entered=false,ready=false,shown=false,controls=false,film=false;
-  let renderer='Pending',quality='Pending',first=0,last=0,lastEarned=0;
+  let renderer='Pending',quality='Pending',auto=false,first=0,last=0,lastEarned=0;
   let handled=0,unpaid=0,worstMiss=0,nextSample=0,played=0,maxParty=1;
   let frames=0,long=0,ms=0,worst=0,scoopFrames=0,scoopLong=0,lastFrame=0,wasCutting=false;
   let complete=false,finalShown=false,points=0;
@@ -93,7 +93,7 @@ export function insights(route,sdk,now=()=>performance.now()){
     frames=long=ms=worst=scoopFrames=scoopLong=lastFrame=0;wasCutting=false;
   }
   function frameReport(){
-    if(frames>=45)send('frame_sample',{attempt,slot:stageOf(extras.gear),cuts:score.bites,renderer,quality,frames,slow:long,
+    if(frames>=45)send('frame_sample',{attempt,slot:stageOf(extras.gear),cuts:score.bites,renderer,quality,auto,frames,slow:long,
       peak_ms:round(worst),frame_ms:round(ms/frames),cut_frames:scoopFrames,cut_slow:scoopLong});
     clearFrames();
   }
@@ -177,13 +177,13 @@ export function insights(route,sdk,now=()=>performance.now()){
   return {request,begin,control,earned,miss,frame,pause,ending,issue,upgrade,
     menu(){send('menu_ready',{path,cuts:loaded,menu_ms:round(now()),saving:route.canSave},true)},
     building(label){phase=label.replace(/\s*\d+%$/,'').slice(0,64)},
-    world(timing,kind,preset,limited,recovering){
-      renderer=kind;quality=preset;phase='Ready';
-      send('world_ready',{cuts:loaded,world_ms:round(timing.world),renderer,quality,limited,recovering},true);
+    world(timing,kind,preset,limited,recovering,automatic=false){
+      renderer=kind;quality=preset;auto=automatic;phase='Ready';
+      send('world_ready',{cuts:loaded,world_ms:round(timing.world),renderer,quality,auto,limited,recovering},true);
     },
-    graphics(preset){
-      frameReport();const previous=quality;quality=preset;
-      if(once('quality'+preset))send('graphics_change',{...state(),previous,quality,renderer});
+    graphics(preset,automatic=false){
+      frameReport();const previous=quality;quality=preset;auto=automatic;
+      if(once('quality'+preset+auto))send('graphics_change',{...state(),previous,quality,auto,renderer});
     },
     restart(){entered=false;request('new',true);begin(false);control('none',0)},
     roomFailure(){issue('Room connection')}

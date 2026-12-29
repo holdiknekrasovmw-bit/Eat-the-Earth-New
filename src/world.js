@@ -82,12 +82,12 @@ export async function buildStreet({scene,tex,map,progress,options}){
   // Draw fewer individual blades as each lot recedes. The underlying
   // ground has the same palette and remains visible all the way to the hills.
   const lawns=blocks.map((block,i)=>[block.getObjectByName('Cut lawn').geometry,parcels[i]]);
-  function detail(pos){
-    verges(pos);
+  function detail(pos,density=1){
+    verges(pos,density);
     for(const [g,q] of lawns){
       const distance=Math.hypot(pos.x-q.side*9.8,pos.z-q.center);
       const fraction=.125+.875*fade(44,15,distance);
-      lawnDetail(g,fraction);
+      lawnDetail(g,fraction*density);
     }
   }
   function fitUtilities(geo){
