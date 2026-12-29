@@ -3,8 +3,7 @@
 // Keep the full 64-bit stroke data. Rounding a ray or an edge on reload
 // would give the fork a slightly different surface to land on.
 export const pageSize=192,tail=40;
-export {worldKey as storageKey} from './keep.js';
-import {worldKey as storageKey} from './keep.js';
+export const storageKey='earth-cake.scale.v1';
 const prefix=storageKey+'.cuts.';
 
 // Storage is charged per UTF-16 code unit. A full four-person run can
@@ -177,5 +176,5 @@ export function biteLog(storage){
     for(const id of pages)storage.removeItem(prefix+id);
     pages=[];ends=[];return true;
   }
-  return {read,write,clear};
+  return {read,write,clear,current:()=>storage.getItem(storageKey)===saved};
 }

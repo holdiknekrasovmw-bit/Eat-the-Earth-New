@@ -1,5 +1,7 @@
 import {ordinaryTargets} from './webkit.js';
 import {door} from './front-door.js';
+import {store} from './keep.js';
+import {protectReload} from './graphics-retry.js';
 import {startShaders} from './start-shaders.js';
 import {readStreetCapture,uploadStreetCapture} from './street-capture.js';
 import {pixelRatio,readGraphics,shadowSize,presets,graphicsPreset,automaticGraphics} from './graphics.js';
@@ -72,7 +74,7 @@ let completed=0,restoring=false,worldEnd=78;
 let watchdog;
 if(door.open)door.asked.then(()=>{
   if(!stopped&&!door.level.ready){
-    watchdog=watchStartup(visible=>door.menu.retry(visible,session.reload));
+    watchdog=watchStartup(visible=>door.menu.retry(visible,reloadGraphics));
   }
 });
 function advance(value){
@@ -106,6 +108,15 @@ function returning(route){
   card.innerHTML=toolArt(fork)+'<div><b>'+fork.name+'</b><small>'+count+' · '+sizeText(here.size)+time+'</small></div>';
   timer.before(card);
 }
+async function reloadGraphics(event){
+  const button=event.currentTarget;
+  button.disabled=true;
+  if(await protectReload(route,store))return session.reload();
+  button.disabled=false;
+  const notice=button.closest('dialog');
+  if(notice)notice.firstChild.textContent='Save failed. Keep this tab open.';
+  else door.menu?.busy('Save failed. Keep this tab open.');
+}
 function recoveryScreen(message){
   if(stopped)return;
   stopped=true;
@@ -121,7 +132,7 @@ function recoveryScreen(message){
   const retry=document.createElement('button');
   retry.style.cssText='display:block;margin:1.2rem auto 0;padding:.7rem 1.3rem;color:#30202b;background:#ffeab8;border:0;border-radius:2rem;font:inherit;cursor:pointer';
   retry.textContent='Reload game with lighter graphics';
-  retry.onclick=session.reload;
+  retry.onclick=reloadGraphics;
   notice.append(message,retry);
   notice.oncancel=e=>e.preventDefault();
   document.body.appendChild(notice);notice.showModal();
@@ -578,7 +589,7 @@ async function start(){
     if(turns&&!behind){
       // On a restored game the initial shader workers may already be
       // gone. Reopen them for the birthday, then release them again.
-      const retry=watchStartup(visible=>level.menu.retry(visible,session.reload));
+      const retry=watchStartup(visible=>level.menu.retry(visible,reloadGraphics));
       let batch;
       try{
         progress(.08);

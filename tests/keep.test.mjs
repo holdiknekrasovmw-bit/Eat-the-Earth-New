@@ -164,3 +164,57 @@ test('a clear received from the host advances the local timestamp even across vi
   assert.equal(local.getItem(worldKey),null);
   assert.equal(local.getItem(stampKey),'23');
 });
+
+test('a full disk and a failed Patch write leave the last local save playable',async()=>{
+  const site=around(),local=own(),a=await open(site,local),log=biteLog(a);
+  const here=world(pageSize*2+tail);
+  log.write(4,here);await a.settled();
+  local.setItem=()=>{throw Error('QuotaExceededError')};
+  site.down=true;
+  a.setItem('earth-cake.graphics.v1','{"scale":70}');
+  await a.settled();
+  assert.equal(a.failure,'gone');
+  assert.deepEqual(biteLog(local).read().here,here);
+  assert.deepEqual(biteLog(a).read().here,here);
+});
+
+test('a matching timestamp does not hide a missing cut page',async()=>{
+  const site=around(),local=own(),a=await open(site,local),here=world(pageSize+tail);
+  biteLog(a).write(4,here);await a.settled();
+  local.removeItem([...local.map.keys()].find(k=>k.includes('.cuts.')));
+  const b=await open(site,local);
+  assert.deepEqual(biteLog(b).read().here,here);
+  assert.deepEqual(biteLog(local).read().here,here);
+});
+
+test('a missing remote page cannot destroy a good local save or open a blank game',async()=>{
+  const site=around(),local=own(),a=await open(site,local),here=world(pageSize+tail);
+  biteLog(a).write(4,here);await a.settled();
+  site.rows.delete([...site.rows.keys()].find(k=>k.includes('.cuts.')));
+  await assert.rejects(open(site,own()),/Incomplete/);
+  const older=own();biteLog(older).write(4,world(7));
+  assert.equal(biteLog(await open(site,older)).read().count,7);
+  assert.equal(biteLog(older).read().count,7);
+});
+
+test('a graphics reload has an independent tab copy without copying a guest world',async()=>{
+  const {browserCopy,protectReload}=await import('../src/graphics-retry.js');
+  const local=own(),tab=own(),here=world(pageSize*3+tail);
+  const host={localStorage:local,sessionStorage:tab};
+  const route={here,version:4,score:{bites:here.events.length,cal:here.cal}};
+  biteLog(local).write(4,here);
+  assert(await protectReload({...route,guest:true},local,host));
+  assert.equal(tab.getItem(worldKey),null);
+  assert(await protectReload(route,local,host));
+  local.map.clear();
+  assert.deepEqual(biteLog(browserCopy(host)).read().here,here);
+  assert.equal(tab.getItem(worldKey),null);
+});
+test('an intentional reset beats an old graphics checkpoint',async()=>{
+  const {browserCopy,protectReload}=await import('../src/graphics-retry.js');
+  const local=own(),host={localStorage:local,sessionStorage:own()},here=world(40);
+  biteLog(local).write(4,here);local.setItem(stampKey,123);
+  assert(await protectReload({here,version:4,score:{bites:40,cal:here.cal}},local,host));
+  local.removeItem(worldKey);local.setItem(stampKey,124);
+  assert.equal(biteLog(browserCopy(host)).read(),null);
+});

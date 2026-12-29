@@ -13,7 +13,7 @@ Start beside the red hatchback on Sycamore Lane. Follow the same car, its street
 
 ## Remix Eat the Earth
 
-This is the source for [Eat the Earth 1.2.39](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
+This is the source for [Eat the Earth 1.2.40](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
 
 Use **Remix** on the game page, or run `pch remix jakey/eat-the-earth` and clone your new project with `pch clone`. In the cloned folder, use Node.js 24 and npm.
 
