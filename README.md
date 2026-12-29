@@ -288,3 +288,5 @@ The orange station wagon on the farm road, the pump house at the base of the wat
 ## Verification
 
 `npm test` exercises street dimensions, the projected size of the town at full height, coastal relief, globe seams, a walk over both poles, growth, eating, texture sampling, foot placement, forward utensil contact, mouth alignment, wrist motion, undo, upgrades and save isolation. `tests/large-strokes.test.mjs` includes a shovel cut from a full run, compares the accelerated tests with direct sampling and checks that the grass and curb stay divided into small pieces. The [browser checks](tests/browser/README.md) cover the slider, WebGPU limits, the walk into the mountains while growing, a full circuit, eating underfoot, full playthroughs, saves and recording.
+
+[Official website](https://eattheearth.io/)
