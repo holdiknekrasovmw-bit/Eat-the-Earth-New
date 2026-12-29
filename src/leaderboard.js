@@ -85,9 +85,11 @@ export function leaderboard(route,players=1){
     try{
       const data=await times.load(mode);
       if(n!==read||!panel.open)return;
-      const {entries,id,local,updating,rank,offline,failed}=data;
+      const {entries,id,local,updating,rank,offline,failed,offer}=data;
       personal(local,id,updating||local?.pending?null:rank);
-      sign.hidden=!!id||!!offline;
+      sign.textContent=offer?'Submit '+clockText(offer):'Sign in to rank';
+      sign.hidden=!!id&&!offer||!!offline;
+      sign.dataset.offer=offer||'';
       if(failed){
         if(again&&list.children.length)status.textContent='Couldn’t load times. Try refreshing.';
         else message('Couldn’t load times. Try refreshing.');
@@ -121,7 +123,7 @@ export function leaderboard(route,players=1){
   }
   sign.onclick=async()=>{
     sign.disabled=true;
-    try{await times.signIn(mode);if(panel.open)show(mode)}
+    try{await times.signIn(mode,Number(sign.dataset.offer)||undefined);if(panel.open)show(mode)}
     catch{status.textContent='Couldn’t sign in. Try again.'}
     finally{sign.disabled=false}
   };

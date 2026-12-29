@@ -26,6 +26,34 @@ export function finishTime(route){
   return time>0?{mode:runMode(route),time}:null;
 }
 
+// A finished world survives between visits. Check the parts of the save
+// needed for ranking, independently of old camera and utensil formats.
+// Never estimate a time from milestones or from the save's timestamp.
+function savedFinish(route){
+  const h=route.here;
+  if(route.guest||!route.canSave||h.ratio!==1||!(h.size>1)||
+     !Number.isFinite(h.volume)||!(h.volume>=route.place.goal*1e6)||
+     !isTime(h.seconds)||!(h.cal>0)||!Number.isFinite(h.cal)||
+     !(h.townSeconds>=0&&h.townSeconds<=h.seconds))return null;
+  let total=0;
+  for(const e of h.events){
+    if(!Number.isInteger(e.seed)||!Number.isInteger(e.cal)||e.cal<1||
+       e.players!==undefined&&(!Number.isInteger(e.players)||e.players<1||e.players>4)||
+       e.reachedAt!==undefined&&!(Number.isFinite(e.reachedAt)&&e.reachedAt>=0&&e.reachedAt<=h.seconds))return null;
+    total+=e.cal;
+  }
+  if(Math.abs(total-h.cal)>h.cal*1e-8)return null;
+  return finishTime(route);
+}
+// Shared browser storage has one active Earth. Mark that Earth separately
+// from a player's best so even a slower finish can't follow an account swap.
+const rankedKey='earth-cake.ranked.v1';
+function stamp(route,{mode,time}){
+  if(route.guest)return;
+  const {events}=route.here;
+  return [mode,time,events.length,events[0].seed,events.at(-1).seed].join('/');
+}
+
 export function withDeadline(task,ms=8500){
   let timer;
   return Promise.race([task,new Promise((_,fail)=>{
@@ -36,25 +64,54 @@ export function withDeadline(task,ms=8500){
 // One receipt per mode and account, outside the replaceable world save.
 // Patch keeps the minimum, so a retry after a lost response is harmless.
 export function finishTimes(api=globalThis.patch,disk=store){
-  const memory=new Map(),sending=new Map(),unclaimed=new Map();
+  const memory=new Map(),sending=new Map();
+  let restoring,homeWorld;
   const available=!!(api?.leaderboard&&api?.score&&api?.getPlayer);
-  const key=(id,mode)=>'earth-cake.time.v1.'+(id?'player.'+id:'device')+'.'+mode;
+  const prefix='earth-cake.time.v1.',players=prefix+'player.';
+  const key=(id,mode)=>(id?players+id:prefix+'device')+'.'+mode;
+  function read(k){
+    try{return JSON.parse(disk.getItem(k))}catch{return null}
+  }
+  function write(k,entry){
+    memory.set(k,entry);
+    try{disk.setItem(k,JSON.stringify(entry))}catch{}
+    return entry;
+  }
   function get(id,mode){
-    const k=key(id,mode);
-    let v=memory.get(k);
-    try{
-      const stored=JSON.parse(disk.getItem(k));
-      if(isTime(stored?.time)&&(!v||stored.time<v.time||stored.time===v.time&&!stored.pending))v=stored;
-    }catch{}
-    return v;
+    const k=key(id,mode),stored=read(k),v=memory.get(k);
+    if(!id){
+      const device=isTime(stored?.time)?stored:v;
+      return device?.claimed?undefined:device;
+    }
+    return isTime(stored?.time)&&(!v||stored.time<v.time||stored.time===v.time&&!stored.pending)?stored:v;
   }
   function save(id,mode,time,pending){
     const old=get(id,mode);
     if(old&&(old.time<time||old.time===time&&!old.pending))return old;
-    const k=key(id,mode),entry={time,pending};
-    memory.set(k,entry);
-    try{disk.setItem(k,JSON.stringify(entry))}catch{}
-    return entry;
+    return write(key(id,mode),{time,pending});
+  }
+  function receipts(){
+    // 1.2.37 stored individual account receipts but no world marker.
+    // Only compare times. Never submit on behalf of a different account.
+    try{return (disk.keys?.(players)??[]).map(k=>({key:k,entry:read(k)}))}catch{return []}
+  }
+  const known=(rows,mode,time)=>rows.some(r=>r.key.endsWith('.'+mode)&&r.entry?.time===time);
+  function assigned(mode,time,world){
+    const device=get(null,mode);
+    if(device?.time===time)write(key(null,mode),{...device,claimed:true});
+    // Claiming a different, older device time must leave the current
+    // world's marker in place, even if the older time beats its record.
+    if(world&&world===homeWorld)write(rankedKey,world);
+  }
+  function keep(id,{mode,time},world){
+    if(id){
+      save(id,mode,time,true);
+      assigned(mode,time,world);
+    }else{
+      const old=get(null,mode);
+      if(!old||old.time>time||old.time===time&&world&&!old.world)
+        write(key(null,mode),{time,pending:false,world});
+    }
   }
   async function account(){
     return available?withDeadline(api.getPlayer()):null;
@@ -66,6 +123,7 @@ export function finishTimes(api=globalThis.patch,disk=store){
     const task=(async()=>{
       let entry=get(id,mode);
       while(entry?.pending){
+        if(api.player!==undefined&&api.player?.id!==id)return;
         const kept=await withDeadline(api.score(statKeys[mode],entry.time));
         if(!isTime(kept)||kept>entry.time+.005)throw Error('Time was not accepted');
         entry=save(id,mode,Math.min(kept,entry.time),false);
@@ -77,25 +135,43 @@ export function finishTimes(api=globalThis.patch,disk=store){
   async function record(route){
     const result=finishTime(route);
     if(!result)return;
-    const {mode,time}=result;
+    const world=stamp(route,result);
+    if(world)homeWorld=world;
     const player=await account().catch(()=>null);
-    save(player?.id,mode,time,!!player?.id);
-    if(!player?.id){
-      unclaimed.set(mode,Math.min(time,unclaimed.get(mode)??Infinity));
-      return;
-    }
+    keep(player?.id,result,world);
     // Connection failures leave a retryable receipt for that account.
-    await flush(player.id,mode).catch(()=>{});
+    if(player?.id)await flush(player.id,result.mode).catch(()=>{});
   }
-  async function signIn(mode){
+  async function restore(route){
+    if(route.lab||route.preview||route.guest)return;
+    const result=savedFinish(route),world=result&&stamp(route,result);
+    homeWorld=world;
+    const rows=receipts();
+    let eligible=world&&world!==read(rankedKey);
+    if(eligible&&known(rows,result.mode,result.time)){
+      assigned(result.mode,result.time,world);
+      eligible=false;
+    }
+    if(!eligible&&!rows.some(r=>r.entry?.pending))return;
+    const id=(await account().catch(()=>null))?.id;
+    if(eligible&&world!==read(rankedKey))keep(id,result,world);
+    // A failed post can outlive the world or belong to a former guest.
+    if(id)await Promise.all(Object.keys(statKeys).map(mode=>flush(id,mode).catch(()=>{})));
+  }
+  function recover(route){
+    return restoring??=restore(route).catch(()=>{});
+  }
+  async function signIn(mode,offer){
     const player=await api.getPlayer({signIn:true,reason:'leaderboard'});
-    if(player?.id&&unclaimed.has(mode)){
-      save(player.id,mode,unclaimed.get(mode),true);
-      unclaimed.delete(mode);
+    const device=get(null,mode);
+    if(player?.id&&device&&(offer===undefined||offer===device.time)){
+      if(known(receipts(),mode,device.time))assigned(mode,device.time,device.world);
+      else keep(player.id,{mode,time:device.time},device.world);
       await flush(player.id,mode).catch(()=>{});
     }
   }
   async function load(mode){
+    await restoring;
     if(!available)return {offline:true,local:get(null,mode)};
     const stat=statKeys[mode];
     const [page,player]=await Promise.all([
@@ -115,7 +191,11 @@ export function finishTimes(api=globalThis.patch,disk=store){
     }
     const local=get(id,mode);
     const updating=!!id&&!!local&&!local.pending&&(!me||local.time<me.value);
-    return {entries,id,local,updating,rank:me?.rank,total:page.total};
+    // Standalone times and guest finishes may be all that survived a
+    // restart. Offer those explicitly when there's no completed world.
+    const device=id&&get(null,mode);
+    const offer=device&&(!local||device.time<local.time)&&!known(receipts(),mode,device.time)?device.time:null;
+    return {entries,id,local,updating,rank:me?.rank,total:page.total,offer};
   }
-  return {record,signIn,load,get};
+  return {record,recover,signIn,load,get};
 }

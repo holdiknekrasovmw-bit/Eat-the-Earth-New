@@ -7,7 +7,8 @@ import {journey} from '../src/journey.js';
 
 const disk=()=>{
   const values=new Map();
-  return {setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)??null,removeItem:k=>values.delete(k)};
+  return {setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)??null,removeItem:k=>values.delete(k),
+    keys:prefix=>Array.from(values.keys()).filter(k=>k.startsWith(prefix))};
 };
 const route=(seconds,players=1)=>({here:{ratio:1,seconds,events:[{players}]}});
 function backend(){
@@ -115,4 +116,113 @@ test('players below the first page see their own rank without inserting a fake t
   assert.equal(page.local.time,9500);
   assert.equal(page.entries.length,1);
   await assert.rejects(withDeadline(new Promise(()=>{}),5),/timed out/);
+});
+
+function completed(seconds=6201.237,players=1){
+  const events=Array.from({length:450},(_,seed)=>({key:'lemon',cal:1,vol:1,seed}));
+  if(players!==1)events[1].players=players;
+  const log=biteLog(disk());
+  log.write(4,{seconds,events,townSeconds:120,ratio:1,volume:1e6,size:10,cal:450});
+  return {...log.read(),place:{goal:1},canSave:true};
+}
+test('recover a completed solo or mixed world exactly once, even across account changes',async()=>{
+  for(const [count,mode] of [[1,'solo'],[3,'coop']]){
+    const api=backend(),storage=disk(),world=completed(6201.237,count);
+    const snapshot=structuredClone(world);
+    const board=finishTimes(api,storage);
+    await Promise.all([board.recover(world),board.recover(world),board.load(mode)]);
+    assert.deepEqual(snapshot,world);
+    await finishTimes(api,storage).recover(world);
+    api.player={id:'bravo'};
+    await finishTimes(api,storage).recover(world);
+    assert.deepEqual(api.calls,[[statKeys[mode],6201.24]]);
+  }
+});
+test('new game or joining while Patch answers cannot change the recovered result',async()=>{
+  const api=backend(),storage=disk(),world=completed();
+  const task=finishTimes(api,storage).recover(world);
+  world.here=completed(3000,2).here;world.guest=true;
+  await task;
+  assert.deepEqual(api.calls,[['earth-solo',6201.24]]);
+});
+test('recovery rejects partial timers, invalid history, guest visits and test worlds',async()=>{
+  const api=backend(),world=completed();
+  for(const patch of [{ratio:.9999},{seconds:undefined},{seconds:0},{seconds:NaN},{seconds:100},{priorRun:true},
+    {volume:1},{cal:449},{events:[]},{events:[{cal:450,seed:1,players:5}]},{events:[{cal:450,seed:3,reachedAt:8300}]}]){
+    await finishTimes(api,disk()).recover({...world,here:{...world.here,...patch}});
+  }
+  for(const patch of [{lab:true},{preview:true},{guest:true},{canSave:false}]){
+    await finishTimes(api,disk()).recover({...completed(7000,2),...patch});
+  }
+  assert.deepEqual(api.calls,[]);
+});
+test('a quicker personal best wins and a slower recovered world stays assigned',async()=>{
+  const api=backend(),storage=disk(),world=completed();
+  await finishTimes(api,storage).record(completed(5500));
+  await finishTimes(api,storage).recover(world);
+  api.player={id:'other'};
+  await finishTimes(api,storage).recover(world);
+  assert.deepEqual(api.calls,[['earth-solo',5500]]);
+});
+test('retry pending times from both boards on return, even after replacing the save',async()=>{
+  const api=backend(),storage=disk(),empty={canSave:true,here:{ratio:0,events:[]}};
+  api.failed=true;
+  await finishTimes(api,storage).recover(completed(7000,2));
+  await finishTimes(api,storage).record(completed(8000));
+  api.failed=false;api.calls.length=0;
+  api.player={id:'bravo'};
+  await finishTimes(api,storage).recover(empty);
+  assert.deepEqual(api.calls,[]);
+  api.player={id:'alpha'};
+  await finishTimes(api,storage).recover(empty);
+  await finishTimes(api,storage).recover(empty);
+  assert.deepEqual(api.calls,[['earth-solo',8000],['earth-coop',7000]]);
+});
+test('a 1.2.37 finish already credited to a different player stays with them',async()=>{
+  const api=backend(),storage=disk();
+  storage.setItem('earth-cake.time.v1.player.other.solo',JSON.stringify({time:6201.24,pending:false}));
+  await finishTimes(api,storage).recover(completed());
+  assert.deepEqual(api.calls,[]);
+});
+test('a signed-out recovery can be claimed after a reload, without a forced sign-in',async()=>{
+  const api=backend(),storage=disk(),world=completed(7000,2);
+  api.player=null;
+  api.getPlayer=async opts=>opts?.signIn?(api.player={id:'new'}):api.player;
+  await finishTimes(api,storage).recover(world);
+  const next=finishTimes(api,storage);
+  await next.recover(world);
+  assert.equal(api.player,null);
+  assert.equal((await next.load('coop')).local.time,7000);
+  await next.signIn('coop');
+  api.player={id:'bravo'};
+  await finishTimes(api,storage).recover(world);
+  assert.deepEqual(api.calls,[['earth-coop',7000]]);
+});
+test('old device-only records require a matching explicit submission, independently per board',async()=>{
+  const storage=disk(),api=backend();
+  for(const mode of ['solo','coop'])
+    storage.setItem('earth-cake.time.v1.device.'+mode,JSON.stringify({time:7000,pending:false}));
+  const board=finishTimes(api,storage);
+  await board.recover({here:{ratio:0},canSave:true});
+  assert.equal((await board.load('coop')).offer,7000);
+  await board.signIn('coop',6000);
+  assert.deepEqual(api.calls,[]);
+  await board.signIn('coop',7000);
+  api.player={id:'bravo'};
+  const next=finishTimes(api,storage);
+  assert.equal(next.get(null,'coop'),undefined);
+  assert.equal((await next.load('solo')).offer,7000);
+  await next.signIn('coop');
+  assert.deepEqual(api.calls,[['earth-coop',7000]]);
+});
+test('claiming a faster device record leaves the newer saved Earth assigned',async()=>{
+  const storage=disk(),api=backend(),current=completed(7000);
+  await finishTimes(null,storage).recover(completed(6000));
+  const board=finishTimes(api,storage);
+  await board.recover(current);
+  assert.equal((await board.load('solo')).offer,6000);
+  await board.signIn('solo',6000);
+  api.player={id:'other'};
+  await finishTimes(api,storage).recover(current);
+  assert.deepEqual(api.calls,[['earth-solo',7000],['earth-solo',6000]]);
 });

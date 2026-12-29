@@ -383,8 +383,8 @@ export function play({scene,camera,world,options,nav,map,lights,cuts,renderer,qu
     if(!party)baking?.changed(event,bit);
     if(!party&&event.cell)paving?.changed();
     b.finished=visit.ratio===1&&oldRatio!==1;
-    // Only the credited final scoop can submit. Replays, restoring
-    // a completed save and opening the results screen never submit.
+    // Only a credited final scoop records a live finish. The title
+    // handles older saves separately, before joining anyone else's game.
     if(b.finished)route.times?.record(route);
     // Keep a bounded history of complete, independently undoable bites.
     if(log.length>32)log.shift();

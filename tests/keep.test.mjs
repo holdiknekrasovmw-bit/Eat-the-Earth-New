@@ -44,6 +44,17 @@ const bite=i=>({key:'velvet',cal:12+i,vol:.001*Math.PI*(i+1),seed:i*7919>>>0,cel
 const world=n=>({events:Array.from({length:n},(_,i)=>bite(i)),size:1.5,ratio:0,cal:1,volume:2,view:[0,0,0,1]});
 const open=async(site,local)=>mirrored(await gather(site.page(),local));
 
+test('pending score receipts can be found after the browser clears frame storage',async()=>{
+  const site=around(),first=await open(site,own());
+  const prefix='earth-cake.time.v1.player.',k=prefix+'alpha.coop';
+  first.setItem(k,JSON.stringify({time:6800,pending:true}));
+  first.setItem('earth-cake.character.v1','hal');
+  await first.settled();
+  const next=await open(site,own());
+  assert.deepEqual(next.keys(prefix),[k]);
+  assert.equal(JSON.parse(next.getItem(k)).time,6800);
+});
+
 test('a world survives when the browser empties the frame between visits',async()=>{
   const site=around(),here=world(pageSize*2+tail+5);
   const first=await open(site,own()),log=biteLog(first);

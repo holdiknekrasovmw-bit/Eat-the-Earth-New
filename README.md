@@ -13,7 +13,7 @@ Start beside the red hatchback on Sycamore Lane. Follow the same car, its street
 
 ## Remix Eat the Earth
 
-This is the source for [Eat the Earth 1.2.37](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
+This is the source for [Eat the Earth 1.2.38](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
 
 Use **Remix** on the game page, or run `pch remix jakey/eat-the-earth` and clone your new project with `pch clone`. In the cloned folder, use Node.js 24 and npm.
 
@@ -76,6 +76,8 @@ The host saves the shared cuts, growth and progress. Everyone chooses their own 
 Open the trophy on the home screen, choose **Leaderboard** in Settings, or open it from the results. Each board shows the fastest 50 players and your own best time and rank. Only active play counts. You can pause, save, and continue later.
 
 Finish Earth while signed in to Patch to rank. A run with any shared scoop counts as **Co-op**, even if the host finishes alone later. Everyone playing together at the finish gets the host’s time. **Solo** and **Co-op** records are independent. Guests can sign in from the board after finishing. A new game keeps your records.
+
+Already finished? Open the title screen in the same browser and profile you used to play. While signed in, you’ll automatically submit the time from a completed save with a full timer. The host keeps the shared world. Older guest visits can count only if the guest’s own browser kept a finish time. If you played signed out and started over, open the matching board and sign in. Choose **Submit** if you see your saved time there. Only your fastest time on each board counts.
 
 The standalone build keeps times on the device. For a Patch remix, [leaderboards.json](leaderboards.json) defines the two player-submitted stats. Merge these with any existing stats on your project before running `pch game settings owner/slug --stats leaderboards.json`. Patch archives stats omitted from that file. Use `pch dev owner/slug dist --no-push` to test with sandbox players.
 

@@ -2,6 +2,7 @@
 // #, ^, ~ are substitution fields, in source order.
 export const messages=`
 Leaderboard|Clasificación|Ranking|Classement|Rangliste|Classifica|Ranking|Рейтинг|ランキング|순위표|排行榜
+Submit #|Enviar #|Enviar #|Envoyer #|# einreichen|Invia #|Zgłoś #|Отправить #|# を送信|# 제출|提交 #
 Solo|En solitario|Solo|Solo|Solo|In solitaria|Solo|Соло|ソロ|솔로|单人
 Refresh|Actualizar|Atualizar|Actualiser|Aktualisieren|Aggiorna|Odśwież|Обновить|更新|새로고침|刷新
 Fastest time to eat Earth|Menor tiempo en comerse la Tierra|Menor tempo para comer a Terra|Les plus rapides à manger la Terre|Wer isst die Erde am schnellsten?|Chi mangia la Terra più in fretta?|Kto najszybciej zje Ziemię?|Кто быстрее съест Землю?|地球を食べきった最速タイム|지구를 다 먹은 최단 시간|吃完整个地球的最快用时

@@ -50,6 +50,18 @@ export function vault(saves){
   return {put,take,drop};
 }
 
+// Read just the matching settings keys, without loading the cut pages.
+function settingKeys(prefix,local,values){
+  const keys=new Set();
+  if(values)for(const k of values.keys())if(k.startsWith(prefix))keys.add(k);
+  if(local)try{
+    for(let i=0,n=local.length;i<n;i++){
+      const k=local.key(i);
+      if(k?.startsWith(prefix))keys.add(k);
+    }
+  }catch{}
+  return [...keys];
+}
 function openLocal(){
   try{
     const s=globalThis.localStorage;
@@ -152,6 +164,7 @@ export function mirrored(kept,clock=Date.now){
     }
   }
   const api={
+    keys:prefix=>settingKeys(prefix,local,values),
     getItem(key){
       if(local)try{const v=local.getItem(key);if(v!==null)return v}catch{}
       return values.get(key)??null;
@@ -196,6 +209,7 @@ function stampFallback(key){
   local.setItem(stampKey,String(Math.max(Date.now(),(Number(local.getItem(stampKey))||0)+1)));
 }
 const direct={
+  keys:prefix=>settingKeys(prefix,openLocal()),
   getItem:key=>globalThis.localStorage.getItem(key),
   setItem(key,text){globalThis.localStorage.setItem(key,text);stampFallback(key)},
   removeItem(key){globalThis.localStorage.removeItem(key);stampFallback(key)}

@@ -24,7 +24,12 @@ const timing=launchTiming(),route=journey(q);
 route.times=finishTimes();
 const title=!route.preview&&!q.has('quiet')&&!q.has('tour')&&
   (q.has('menu')||!route.lab&&!q.has('skipmenu')&&!q.has('view'));
-if(title)route.reports=insights(route,globalThis.patch);
+if(title){
+  // Read the original save before New game or joining can replace it.
+  // The menu and the game never wait for Patch to accept a score.
+  route.times.recover(route);
+  route.reports=insights(route,globalThis.patch);
+}
 const opening=document.getElementById('opening');
 
 // Media blocks follow this script. Take one as soon as the parser has
