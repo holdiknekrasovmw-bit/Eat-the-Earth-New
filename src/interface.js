@@ -1,6 +1,7 @@
 // All interface marks share a 24-unit drawing grid. Keep stroke and color
 // in CSS so they work at HUD, panel and touch sizes.
 const paths={
+  trophy:'<path d="M6.5 3h11v6.3a5.5 5.5 0 1 1-11 0zM6.5 5H2v1.4a6 6 0 0 0 5.5 6m10-7.4H22v1.4a6 6 0 0 1-5.5 6M12 15v3.5M7 21h10l-2-2.5H9z"/>',
   flame:'<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M13 1.2c.4 4.8-4 6-3.9 10.7C7.7 11 7.1 9.3 7 8c-2.2 2.4-3.5 4.8-3.5 7.2a8.5 8.5 0 0 0 17 0C20.5 9 15.4 6 13 1.2ZM12.3 11c-.6 3.4-4 4.3-4 7a3.8 3.8 0 1 0 7.6 0c0-2.4-1.8-4.6-3.6-7Z"/>',
   height:'<path d="M4 20h16M12 16V3M6.7 8.6 12 3l5.3 5.6"/>',
   globe:'<circle cx="12" cy="12" r="9.1"/><ellipse cx="12" cy="12" rx="4.1" ry="9.1"/><path d="M3 12h18"/>',

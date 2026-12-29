@@ -1,6 +1,7 @@
 import {titleEarth} from './title-earth.js';
 import {languagePicker} from './locale.js';
 import {graphicsButton} from './graphics-ui.js';
+import {leaderboard} from './leaderboard.js';
 import logo from './interface/logo.png';
 import {sizeText,duration} from './journey.js';
 import {icon} from './interface.js';
@@ -28,7 +29,10 @@ export function mainMenu(level,{onPlay,onNew,onHost,onJoin,onTitle,onLeave}){
   screen.setAttribute('aria-label','Eat the Earth');
   screen.setAttribute('aria-modal','true');
   screen.innerHTML=`
-    <div id="menuOptions"><button type="button" id="menuSound"></button></div>
+    <div id="menuOptions">
+      <button type="button" id="menuTimes" title="Leaderboard" aria-label="Leaderboard" aria-haspopup="dialog">${icon('trophy')}<span>Leaderboard</span></button>
+      <button type="button" id="menuSound"></button>
+    </div>
     <div class="titleArt">
       <h1><img width="3200" height="2134" src="${logo}" alt="Eat the Earth" draggable="false"></h1>
       <div class="titleActions">
@@ -66,7 +70,9 @@ export function mainMenu(level,{onPlay,onNew,onHost,onJoin,onTitle,onLeave}){
       </div>
     </dialog>`;
   const find=q=>screen.querySelector(q);
-  find('#menuOptions').prepend(languagePicker('menuLanguage'));
+  const times=find('#menuTimes');
+  times.addEventListener('click',()=>leaderboard(level.route));
+  times.after(languagePicker('menuLanguage'));
   find('#menuOptions').appendChild(graphicsButton('menuGraphics'));
   const sound=find('#menuSound'),mix=level.route.mix;
   function paintSound(){
@@ -143,7 +149,7 @@ export function mainMenu(level,{onPlay,onNew,onHost,onJoin,onTitle,onLeave}){
     node.focus({preventScroll:true});
   }
   function update(){
-    find('#menuGraphics').disabled=find('#menuLanguage').disabled=waiting;
+    times.disabled=find('#menuGraphics').disabled=find('#menuLanguage').disabled=waiting;
     fresh.disabled=play.disabled=coop.disabled=code.disabled=back.disabled=roster.button.disabled=waiting;
     host.disabled=waiting||level.route.here.ratio===1;
     join.disabled=waiting||!valid(code.value);
@@ -268,7 +274,7 @@ export function mainMenu(level,{onPlay,onNew,onHost,onJoin,onTitle,onLeave}){
       event.preventDefault();
       page(false);return;
     }
-    const options=screen.classList.contains('typing')?[]:[find('#menuLanguage'),sound,find('#menuGraphics')];
+    const options=screen.classList.contains('typing')?[]:[times,find('#menuLanguage'),sound,find('#menuGraphics')];
     const keys=(panel?[host,code,join,back]:[play,coop,fresh])
       .concat(roster.button,options)
       .filter(node=>node&&!node.disabled&&node.offsetWidth);

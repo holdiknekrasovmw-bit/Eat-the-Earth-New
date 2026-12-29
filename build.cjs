@@ -114,7 +114,7 @@ function packTerrain(){
 // Plain arithmetic (scalar, growth, watershed) is cheaper to repeat.
 const shared=['keep','words','locale','launch-timing','interface','graphics','graphics-ui','portions','cutlery','ranks',
   'tasting','bite-log','flavors','save-check','neighbors','journey','menu-room','coop-link','wardrobe','menu',
-  'loading-input','sound-mix','front-door'];
+  'loading-input','sound-mix','finish-times','leaderboard','front-door'];
 const images={'.webp':'dataurl','.jpg':'dataurl','.png':'dataurl'};
 function frontDoor(define){
   const code=esbuild.buildSync({

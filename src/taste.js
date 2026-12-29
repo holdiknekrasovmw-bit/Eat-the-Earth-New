@@ -161,6 +161,7 @@ export function play({scene,camera,world,options,nav,map,lights,cuts,renderer,qu
   const log=[],book=route.book;
   let party=null;
   const score={get cal(){return route.score.cal},get bites(){return route.score.bites},book,
+    get players(){return party?.count||1},
     get canUndo(){return log.length>0&&(!party||party.canUndo)}};
   const wear=id=>{
     const look=neighborFor(id);
@@ -382,6 +383,9 @@ export function play({scene,camera,world,options,nav,map,lights,cuts,renderer,qu
     if(!party)baking?.changed(event,bit);
     if(!party&&event.cell)paving?.changed();
     b.finished=visit.ratio===1&&oldRatio!==1;
+    // Only the credited final scoop can submit. Replays, restoring
+    // a completed save and opening the results screen never submit.
+    if(b.finished)route.times?.record(route);
     // Keep a bounded history of complete, independently undoable bites.
     if(log.length>32)log.shift();
     b.first=first;
@@ -689,13 +693,13 @@ export function play({scene,camera,world,options,nav,map,lights,cuts,renderer,qu
     Object.assign(pointer,state.pointer);
     position.copy(camera.position);probeTime=0;wasNear=null;
   }
-  function tick(dt,worldTime){
+  function tick(dt,worldTime,clockDt=dt){
     staged.clear();time=worldTime;
     syncFork();
     camera.updateMatrixWorld(true);
     const displacement=position.distanceTo(camera.position);
     const remote=party?.activity;
-    route.tick(dt,!!active||remote||displacement>.0001*camera.bodySize,
+    route.tick(clockDt,!!active||remote||displacement>.0001*camera.bodySize,
       !remote&&(ui.open||nav.touring||document.hidden),camera.position);
     position.copy(camera.position);
     foot=foot*.79+Math.min(.19,displacement*4/camera.bodySize);

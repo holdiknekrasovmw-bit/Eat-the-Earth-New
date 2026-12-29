@@ -392,7 +392,7 @@ async function start(){
     }
   }
   function renderAt(t){nav.cinematic(t);world.weather(t);draw()}
-  function step(dt){
+  function step(dt,clockDt=dt){
     if(level.menu?.open){
       game.settle();
       return;
@@ -405,7 +405,7 @@ async function start(){
     // The first input after resizing can arrive before the next draw.
     // Use the new depth range when testing contact against the lens.
     lights.clip(camera);
-    game.tick(dt,elapsed);
+    game.tick(dt,elapsed,clockDt);
     shoes.update(dt,cuts.ground.cells.size,route.here.ratio===1);
     level.party?.step(dt);game.flush(dt);
     level.story?.step(dt);
@@ -439,10 +439,12 @@ async function start(){
   }
   function advanceFrame(now){
     phase='step';
-    const dt=Math.min(.065,Math.max(0,(now-last)*.001));last=now;
+    // Physics needs short steps. A slow GPU should still accrue the
+    // same active time per second as a fast one.
+    const clockDt=Math.max(0,(now-last)*.001),dt=Math.min(.065,clockDt);last=now;
     if(!busy){
       if(behind&&!turns.live(level.menu?.open||level.intro?.playing?4:2)&&++behind.frames>2)settled();
-      step(dt);
+      step(dt,clockDt);
       phase='draw';
       // Finish shader warmup, then leave the opaque title alone on the GPU.
       if(behind||!level.menu?.open)draw();
@@ -470,7 +472,9 @@ async function start(){
   };
   window.addEventListener('pagehide',leaving);
   // A phone may close a page in the background without another word.
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)leaving()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)leaving();else last=performance.now();
+  });
   function restart(fromTitle=false){
     if(busy||level.party||!!level.menu?.open!==fromTitle||!route.clear())return false;
     busy=true;

@@ -53,7 +53,7 @@ function localizeAttribute(el,name,lang){
 }
 export function translateTree(root,lang=current){
   if(root.nodeType===3){
-    if(!/^[\s\d.,+\-—×%/:]+$/.test(root.data))render(root,'text',root.data,lang);
+    if(!/^[\s\d.,+\-—×%/:]+$/.test(root.data)&&root.parentElement?.translate!==false)render(root,'text',root.data,lang);
     return;
   }
   if(root.nodeType!==1||/^(SCRIPT|STYLE|OPTION|CODE|TEXTAREA)$/i.test(root.tagName))return;

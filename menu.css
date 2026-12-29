@@ -432,7 +432,7 @@ body.cakeIntro .cakeDialogue span{
 .pauseOptions .symbol,#dialog .pauseOptions #toggleSound .symbol{height:1.38em;width:1.38em;flex:none;color:var(--brass);stroke-width:2}
 .pauseOptions>button:is(:hover,:focus-visible),.languageRow:focus-within{
   background:#fff3e616;border-radius:10px;color:var(--cream)}
-.pauseOptions>button:is(#controls,#graphics):after{
+.pauseOptions>button:is(#controls,#graphics,#pauseTimes):after{
   content:'';margin-left:auto;margin-right:.37em;width:.46em;height:.46em;
   border:solid var(--brass);border-width:0 .15em .15em 0;transform:rotate(-45deg)}
 #toggleSound kbd{font-size:.66em}
@@ -458,4 +458,95 @@ body.cakeIntro .cakeDialogue span{
 @media(max-height:410px){
   #dialog.preferences .benchHeader,#dialog.controls .benchHeader{flex-basis:39px}
   #dialog.preferences .benchHeader>h2{display:none}
+}
+
+/* The same scorecard sits over the title, Settings and the final receipt. */
+#mainMenu #menuTimes{
+  border-radius:32px;height:36px;padding:0 14px;gap:7px;
+  font:675 14px/1.2 var(--font);background:var(--vanilla);color:var(--ink);
+  box-shadow:var(--cookie);transition:translate .14s,background .14s}
+#menuTimes .symbol{stroke-width:2.2}
+#mainMenu #menuTimes:hover{background:var(--cream);translate:0 -1px}
+@media(max-width:940px),(max-height:500px){
+  #mainMenu #menuTimes{height:32px;font-size:13px;padding:0 11px}
+}
+@media(max-width:700px),(max-height:500px){
+  #mainMenu #menuTimes{width:32px;padding:0}
+  #menuTimes span{display:none}
+}
+#timeBoard{
+  --pad:clamp(16px,3vw,32px);--row:clamp(44px,6.7dvh,60px);
+  font:570 clamp(15px,min(1.4vw,2.25dvh),19px)/1.2 var(--font);color:var(--cream);
+  position:fixed;inset:0;margin:auto;padding:0 var(--pad);overflow:hidden;
+  width:min(35em,94vw);height:min(37em,91dvh);max-width:none;max-height:none;
+  border:1px solid #ffd7ce50;border-radius:28px 23px 25px 21px;
+  background:radial-gradient(ellipse at 16% -10%,#69394b,#391f36 55%,#26182f);
+  box-shadow:0 4px 0 #27112594,0 12px 54px #190e227a;pointer-events:auto;touch-action:pan-y}
+#timeBoard[open]{display:flex;flex-direction:column;animation:fadeIn .15s ease-out}
+#timeBoard::backdrop{background:#140c225e;backdrop-filter:blur(6px)}
+#timeBoard header,#timeBoard footer{display:flex;align-items:center;gap:.65em;flex:none}
+#timeBoard header{padding:1.25em 0 1.15em;gap:.55em}
+#timeBoard .prize{height:3.65em;flex:none;filter:drop-shadow(0 3px 2px #240f2588)}
+#timeBoard header div{margin-right:auto}
+#timeBoard h2{font:700 2.2em/1.08 var(--display);letter-spacing:-.012em;text-shadow:0 .05em #943f51}
+#timeBoard header p{margin-top:.25em;color:var(--custard);font-size:.92em}
+#timeBoard header button{width:2.25em;height:2.25em;flex:none;border-radius:50%;background:#fff2f111}
+#timeBoard header button:enabled:hover{background:#fff2f12e}
+#timeBoard header .symbol{width:1.2em;stroke-width:2.2}
+#timesRefresh:disabled{opacity:.55}
+.timeSwitch{display:flex;flex:none;border-radius:18px;padding:4px;background:#1b0b2070;box-shadow:inset 0 2px 4px #1b0a2345}
+.timeSwitch button{flex:1;min-height:2.5em;border-radius:14px;color:var(--quiet);font-weight:700;transition:none}
+.timeSwitch button:is(:hover,:focus-visible){background:#fff1de12;color:var(--paper)}
+.timeSwitch button[aria-pressed=true]{color:var(--ink);background:var(--sugar);box-shadow:var(--rim)}
+.timeSwitch .symbol{width:1.15em}
+.timeRule{text-align:center;font-size:.88em;padding:.88em 0;color:var(--quiet)}
+.timeResults{display:grid;grid-template-rows:minmax(0,1fr);min-height:0;flex:1;border-top:1px solid var(--hair)}
+.timeResults ol{list-style:none;margin:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:0 .42em 0 0;scrollbar-width:thin;scrollbar-color:#feceae66 transparent}
+.timeRow{position:relative;display:flex;min-height:var(--row);gap:1em;align-items:center;padding:.4em .65em;
+  border-bottom:1px solid #fff3e817;font-variant-numeric:tabular-nums}
+.timeRow[aria-current]{background:#ffbfb518;border-radius:9px;color:var(--frost)}
+.timeRow b{display:grid;place-items:center;width:1.7em;height:1.7em;color:var(--quiet);flex:none}
+.timeRow:is([data-place="1"],[data-place="2"],[data-place="3"]) b{
+  background:linear-gradient(145deg,#fff5ac,#ffc04a);color:#65310c;border-radius:50%;box-shadow:0 2px #c98227,inset 0 0 0 2px #fff8}
+.timeRow[data-place="2"] b{background:linear-gradient(145deg,#fff,#bdc2db);color:#47455c;box-shadow:0 2px #838199,inset 0 0 0 2px #fffb}
+.timeRow[data-place="3"] b{background:linear-gradient(145deg,#ffd8a0,#e88b63);color:#642c1a;box-shadow:0 2px #a45743,inset 0 0 0 2px #fffa}
+.timeRow bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.timeRow strong{margin-left:auto;letter-spacing:.02em}
+.timeRow[data-place="1"] strong{color:#ffe39d}
+.timeMessage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em;
+  min-height:0;text-align:center;color:var(--custard);font-size:1.12em;text-wrap:balance}
+.timeMessage img{min-height:0;max-height:55%;width:7.7em;object-fit:contain;filter:drop-shadow(0 4px 19px #74ceff33)}
+#timeBoard footer{padding:1em var(--pad);margin:0 calc(-1 * var(--pad));background:#1a0c215e;
+  border-top:1px solid var(--hair);font-weight:660;min-height:4.5em}
+#timeBoard footer div{margin-right:auto}
+#timeBoard footer small{display:block;color:var(--quiet);font-weight:520}
+#timeBoard footer small:not(:empty){margin-top:.1em}
+#timeBoard footer strong{color:var(--brass);font-size:1.18em;font-variant-numeric:tabular-nums}
+#timesRank{color:var(--frost)}
+#timesSign{font-size:.87em;border-radius:12px;min-height:2.7em;padding:.5em .9em;
+  background:var(--vanilla);color:var(--ink);box-shadow:var(--cookie)}
+#timesSign:hover{background:var(--paper)}
+@media(max-width:520px){
+  #timeBoard{--pad:14px;height:min(37em,89dvh)}
+  #timeBoard header{gap:.35em}
+  #timeBoard .prize{height:2.6em}
+  #timeBoard h2{font-size:clamp(18px,6.6vw,30px);overflow-wrap:anywhere}
+  #timeBoard header p{font-size:.81em}
+  #timeBoard footer{flex-wrap:wrap;gap:.5em;font-size:.92em}
+  #timeBoard footer div{max-width:49%}
+  #timeBoard footer strong{font-size:1.06em}
+  #timesSign{margin-left:auto}
+  .timeRow{padding-inline:.24em;gap:.72em}
+}
+@media(max-height:560px){
+  #timeBoard{height:94dvh;--row:38px}
+  #timeBoard header{padding:.5em 0}
+  #timeBoard .prize{height:2.7em}
+  #timeBoard h2{font-size:1.54em}
+  #timeBoard header p{font-size:.8em;margin:0}
+  #timeBoard footer{min-height:3.2em;padding-block:.35em}
+  .timeSwitch button{min-height:2em}
+  .timeRule{padding:.42em 0}
+  .timeMessage{gap:.45em}
 }

@@ -13,7 +13,7 @@ Start beside the red hatchback on Sycamore Lane. Follow the same car, its street
 
 ## Remix Eat the Earth
 
-This is the source for [Eat the Earth 1.2.34](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
+This is the source for [Eat the Earth 1.2.37](https://patch.gg/play/jakey/eat-the-earth) by [@jakey](https://patch.gg/jakey). You can remix it on Patch under the [Patch license](LICENSE).
 
 Use **Remix** on the game page, or run `pch remix jakey/eat-the-earth` and clone your new project with `pch clone`. In the cloned folder, use Node.js 24 and npm.
 
@@ -70,6 +70,14 @@ Two to four people can share one Earth. Choose **Co-op → Host a game**. The ho
 - Return with the same launcher, address and browser profile to resume. Direct files and the server have separate browser storage. A room code only lasts for the session.
 
 The host saves the shared cuts, growth and progress. Everyone chooses their own character and tool. Each piece counts toward calories once. The shared total unlocks tools for everyone. Growth adjusts as players come and go. Adding a player never changes size on the spot. The extra growth cost tapers off near the planet’s final layers. Friends can scoop from different spots at the same time. If both reach for the same spot, only one fork gets it. Shared swallows cannot be undone.
+
+## Leaderboard
+
+Open the trophy on the home screen, choose **Leaderboard** in Settings, or open it from the results. Each board shows the fastest 50 players and your own best time and rank. Only active play counts. You can pause, save, and continue later.
+
+Finish Earth while signed in to Patch to rank. A run with any shared scoop counts as **Co-op**, even if the host finishes alone later. Everyone playing together at the finish gets the host’s time. **Solo** and **Co-op** records are independent. Guests can sign in from the board after finishing. A new game keeps your records.
+
+The standalone build keeps times on the device. For a Patch remix, [leaderboards.json](leaderboards.json) defines the two player-submitted stats. Merge these with any existing stats on your project before running `pch game settings owner/slug --stats leaderboards.json`. Patch archives stats omitted from that file. Use `pch dev owner/slug dist --no-push` to test with sandbox players.
 
 ## Language, graphics and music
 

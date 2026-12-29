@@ -1,6 +1,23 @@
 // en | es | pt-BR | fr | de | it | pl | ru | ja | ko | zh-Hans
 // #, ^, ~ are substitution fields, in source order.
 export const messages=`
+Leaderboard|Clasificación|Ranking|Classement|Rangliste|Classifica|Ranking|Рейтинг|ランキング|순위표|排行榜
+Solo|En solitario|Solo|Solo|Solo|In solitaria|Solo|Соло|ソロ|솔로|单人
+Refresh|Actualizar|Atualizar|Actualiser|Aktualisieren|Aggiorna|Odśwież|Обновить|更新|새로고침|刷新
+Fastest time to eat Earth|Menor tiempo en comerse la Tierra|Menor tempo para comer a Terra|Les plus rapides à manger la Terre|Wer isst die Erde am schnellsten?|Chi mangia la Terra più in fretta?|Kto najszybciej zje Ziemię?|Кто быстрее съест Землю?|地球を食べきった最速タイム|지구를 다 먹은 최단 시간|吃完整个地球的最快用时
+Only active play counts.|Solo cuenta el tiempo de juego activo.|Só conta o tempo de jogo ativo.|Seul le temps de jeu actif compte.|Nur die aktive Spielzeit zählt.|Conta solo il tempo di gioco attivo.|Liczy się tylko czas aktywnej gry.|Учитывается только время активной игры.|プレイ中の時間だけを計測します。|실제로 플레이한 시간만 집계해요.|只计算实际游玩时间。
+Everyone at the finish shares the host’s time.|A quienes terminen juntos se les asigna el tiempo del anfitrión.|Quem termina junto recebe o tempo do anfitrião.|À l’arrivée, tout le monde a le même temps que l’hôte.|Wer am Ende dabei ist, erhält die Zeit des Hosts.|Chi arriva alla fine ottiene il tempo di chi ospita.|Wszyscy na mecie otrzymują czas gospodarza.|Всем на финише засчитывается время ведущего.|クリア時にいる全員にホストのタイムが記録されます。|완주한 모두에게 호스트의 시간이 기록돼요.|完成时在场的所有人共用房主的成绩。
+Your best|Tu récord|Seu recorde|Ton record|Deine Bestzeit|Il tuo record|Twój rekord|Твой рекорд|自己ベスト|내 최고 기록|个人最佳
+On this device|En este dispositivo|Neste aparelho|Sur cet appareil|Auf diesem Gerät|Su questo dispositivo|Na tym urządzeniu|На этом устройстве|この端末|이 기기|本机纪录
+Sign in to rank|Inicia sesión para competir|Entre para competir|Connecte-toi pour participer|Zum Mitmachen anmelden|Accedi per partecipare|Zaloguj się, aby dołączyć|Войти в рейтинг|ログインして参加|로그인하고 참여하기|登录参与排名
+Loading times…|Cargando tiempos…|Carregando tempos…|Chargement des temps…|Zeiten werden geladen…|Caricamento tempi…|Wczytywanie czasów…|Загрузка результатов…|タイムを読み込み中…|기록 불러오는 중…|正在加载成绩…
+Be the first to finish!|¡Sé el primero en terminar!|Seja o primeiro a terminar!|Décroche la première place !|Hol dir die erste Bestzeit!|Arriva per primo!|Ukończ grę jako pierwszy!|Поставь первый рекорд!|最初のクリアを目指そう！|가장 먼저 완주해 보세요!|抢先完成挑战吧！
+Updating rankings…|Actualizando la clasificación…|Atualizando ranking…|Mise à jour du classement…|Rangliste wird aktualisiert…|Aggiornamento classifica…|Aktualizowanie rankingu…|Обновление рейтинга…|ランキングを更新中…|순위 갱신 중…|正在更新排名…
+Saved here. Refresh to retry.|Guardado aquí. Actualiza para reintentar.|Salvo aqui. Atualize para tentar de novo.|Enregistré ici. Actualise pour réessayer.|Lokal gespeichert. Zum erneuten Senden aktualisieren.|Salvato qui. Aggiorna per riprovare.|Zapisano lokalnie. Odśwież, aby spróbować ponownie.|Сохранено здесь. Обнови для повторной отправки.|端末に保存しました。更新すると再送します。|기기에 저장했어요. 새로고침하면 다시 시도해요.|已保存在本机。请刷新重试。
+Couldn’t load times. Try refreshing.|No se han podido cargar los tiempos. Prueba a actualizar.|Não foi possível carregar os tempos. Tente atualizar.|Impossible de charger les temps. Essaie d’actualiser.|Zeiten konnten nicht geladen werden. Versuche es mit Aktualisieren.|Impossibile caricare i tempi. Prova ad aggiornare.|Nie udało się wczytać czasów. Spróbuj odświeżyć.|Не удалось загрузить результаты. Попробуй обновить.|タイムを読み込めませんでした。更新してください。|기록을 불러오지 못했어요. 새로고침해 보세요.|无法加载成绩。请刷新重试。
+Couldn’t sign in. Try again.|No se pudo iniciar sesión. Vuelve a intentarlo.|Não foi possível entrar. Tente de novo.|Connexion impossible. Réessaie.|Anmeldung fehlgeschlagen. Versuche es erneut.|Accesso non riuscito. Riprova.|Nie udało się zalogować. Spróbuj ponownie.|Не удалось войти. Попробуй снова.|ログインできませんでした。もう一度お試しください。|로그인하지 못했어요. 다시 시도해 보세요.|登录失败。请重试。
+Open the game on Patch to see global times.|Abre el juego en Patch para ver la clasificación mundial.|Abra o jogo no Patch para ver o ranking mundial.|Ouvre le jeu sur Patch pour voir le classement mondial.|Öffne das Spiel auf Patch für die weltweite Rangliste.|Apri il gioco su Patch per la classifica mondiale.|Otwórz grę na Patch, by zobaczyć światowy ranking.|Открой игру на Patch, чтобы увидеть мировой рейтинг.|世界ランキングを見るにはPatchでプレイしてください。|Patch에서 게임을 열어 세계 순위를 확인하세요.|在 Patch 上打开游戏即可查看全球排名。
+Player|Jugador|Jogador|Joueur|Spieler|Giocatore|Gracz|Игрок|プレイヤー|플레이어|玩家
 Language|Idioma|Idioma|Langue|Sprache|Lingua|Język|Язык|言語|언어|语言
 Play|Jugar|Jogar|Jouer|Spielen|Gioca|Graj|Играть|プレイ|시작|开始游戏
 New game|Nueva partida|Novo jogo|Nouvelle partie|Neues Spiel|Nuova partita|Nowa gra|Новая игра|ニューゲーム|새 게임|新游戏

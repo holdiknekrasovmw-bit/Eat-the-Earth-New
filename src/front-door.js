@@ -2,6 +2,7 @@ import {insights} from './insights.js';
 import {launchTiming} from './launch-timing.js';
 import {installLanguage} from './locale.js';
 import {journey} from './journey.js';
+import {finishTimes} from './finish-times.js';
 import {mainMenu} from './menu.js';
 import {lockLoadingInput} from './loading-input.js';
 import {soundMix,listenForClicks} from './sound-mix.js';
@@ -20,6 +21,7 @@ installLanguage(q);
 navigator.mediaDevices?.enumerateDevices?.().catch(()=>{});
 if(q.has('still'))document.documentElement.classList.add('stillUI');
 const timing=launchTiming(),route=journey(q);
+route.times=finishTimes();
 const title=!route.preview&&!q.has('quiet')&&!q.has('tour')&&
   (q.has('menu')||!route.lab&&!q.has('skipmenu')&&!q.has('view'));
 if(title)route.reports=insights(route,globalThis.patch);
@@ -90,7 +92,7 @@ function cover(){
   }).catch(()=>{});
 }
 const ownInput=e=>e.target?.id==='gameFileRetry'||door.open&&!level.ready&&(e.type.startsWith('key')||
-  !!e.target?.closest?.('#mainMenu,#graphicsPanel'));
+  !!e.target?.closest?.('#mainMenu,#graphicsPanel,#timeBoard'));
 door.unlock=lockLoadingInput(window,ownInput);
 route.mix=soundMix(title?()=>block('music'):null);
 // An early Continue can start the audio device synchronously in the

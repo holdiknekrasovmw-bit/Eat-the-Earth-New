@@ -1,5 +1,7 @@
 import {languagePicker} from './locale.js';
 import {graphicsButton} from './graphics-ui.js';
+import {leaderboard} from './leaderboard.js';
+import {clockText} from './finish-times.js';
 import {dressingRoom} from './wardrobe-live.js';
 import {conclusion} from './ending.js';
 import {portraitButton,wardrobe} from './wardrobe.js';
@@ -42,6 +44,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
       <p class="lastLine">Universe Eating Champion</p>
       <p id="tally"></p>
       <div class="finalActions">
+        ${button('afterTimes','Leaderboard',icon('trophy')+'Leaderboard')}
         ${button('afterEarth','View your world (G)',icon('globe')+'View your world')}
         ${button('afterFlavors','Flavor book (B)',icon('book')+'<span></span>')}
         ${button('replayEnding','Replay ending','Replay ending')}
@@ -129,6 +132,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
     stats();stance();paintSound();
   }
   click('afterEarth',places);click('afterFlavors',journal);
+  click('afterTimes',()=>leaderboard(route));
   function click(id,fn){
     $(id).addEventListener('click',e=>{e.currentTarget.blur();fn()});
   }
@@ -198,7 +202,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
     if(won){
       hideDiscoveries();
       $('tally').textContent=biteCount(state.bites)+'  ·  '+calories(state.cal)+' calories'+
-        (here.seconds&&!here.priorRun?'  ·  '+duration(here.seconds):'');
+        (here.seconds&&!here.priorRun?'  ·  '+clockText(here.seconds):'');
       $('afterFlavors').querySelector('span').textContent=state.book.size+'/'+keys.length+' flavors';
       if(nav.focused)nav.unlock();
       nav.dismiss();
@@ -224,6 +228,8 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
   }
   function close(){
     if(!dialog.open)return;
+    // A teammate can finish the planet while we're checking the board.
+    document.getElementById('timeBoard')?.close();
     collectionUI.hide();dialog.close();panel='';paper.replaceChildren();stats();
     if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
   }
@@ -394,6 +400,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
       <header class="benchHeader"><h2>Settings</h2><span>Eat the Earth <em>·</em> ${sizeText(nav.height)} <em>·</em> ${biteCount(state.bites)}</span></header>
       <div class="pauseOptions">
         <button id="controls">${icon('pad')}<span>Controls</span></button>
+        <button id="pauseTimes" aria-haspopup="dialog">${icon('trophy')}<span>Leaderboard</span></button>
         <button id="toggleSound" title="Sound (M)"></button>
         <div class="languageRow">${icon('globe')}<label for="pauseLanguage">Language</label></div>
       </div>
@@ -405,6 +412,7 @@ export function hud({score:state,sound,quiet,nav,undo,reset,stop,route,wear,loca
       </div>`;
     paper.querySelector('.languageRow').appendChild(languagePicker('pauseLanguage'));
     $('controls').after(graphicsButton('graphics'));
+    click('pauseTimes',()=>leaderboard(route,state.players));
     connect();click('controls',controls);click('character',characters);paintSound();click('toggleSound',mute);click('resume',close);
     if($('unstuck'))click('unstuck',()=>{
       close();

@@ -1,0 +1,4 @@
+[
+  {"key":"earth-solo","name":"Fastest Earth · Solo","order":"asc","keep":"best","format":"time","period":"none","writes":"players"},
+  {"key":"earth-coop","name":"Fastest Earth · Co-op","order":"asc","keep":"best","format":"time","period":"none","writes":"players"}
+]
