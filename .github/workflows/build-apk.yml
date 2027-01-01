@@ -61,7 +61,8 @@ jobs:
 
           const frameUrl = gameFrame.url();
           const gameBaseUrl = frameUrl.replace(/[^/]*$/, '');
-          const html = await gameFrame.content();
+          let html = await gameFrame.content();
+          html = html.replace(/<base[^>]*>/gi, '');
           fs.writeFileSync(path.join(outDir, 'index.html'), html);
 
           const assetPaths = new Set();
@@ -73,34 +74,31 @@ jobs:
           }
 
           const scanText = (txt) => {
-            const matches = txt.match(/assets\/[a-zA-Z0-9_.-]+\.(?:js|bin|mp3|webp|jpg|png|woff2|json)/g) || [];
-            for (const m of matches) assetPaths.add(m);
+            const m1 = txt.match(/assets\/[a-zA-Z0-9_.-]+\.(?:js|bin|mp3|webp|jpg|png|woff2|json)/g) || [];
+            for (const m of m1) assetPaths.add(m);
+            const m2 = txt.match(/["']([a-zA-Z0-9_-]+-[0-9a-f]{16,32}\.(?:js|bin|mp3|webp|jpg|png|woff2))["']/g) || [];
+            for (const m of m2) {
+              const clean = m.slice(1, -1);
+              assetPaths.add(clean.startsWith('assets/') ? clean : 'assets/' + clean);
+            }
           };
           scanText(html);
 
-          for (const rel of [...assetPaths]) {
-            const fullUrl = gameBaseUrl + rel;
-            let body = responses.get(fullUrl);
-            if (!body) {
-              const res = await fetch(fullUrl);
-              if (res.ok) body = Buffer.from(await res.arrayBuffer());
-            }
-            if (body) {
+          for (let pass = 0; pass < 3; pass++) {
+            for (const rel of [...assetPaths]) {
               const dest = path.join(outDir, rel);
-              fs.mkdirSync(path.dirname(dest), { recursive: true });
-              fs.writeFileSync(dest, body);
-              if (rel.endsWith('.js')) scanText(body.toString('utf8'));
-            }
-          }
-
-          for (const rel of [...assetPaths]) {
-            const dest = path.join(outDir, rel);
-            if (fs.existsSync(dest)) continue;
-            const res = await fetch(gameBaseUrl + rel);
-            if (res.ok) {
-              fs.mkdirSync(path.dirname(dest), { recursive: true });
-              fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
-              console.log('Downloaded extra asset:', rel);
+              if (fs.existsSync(dest)) continue;
+              const fullUrl = gameBaseUrl + rel;
+              let body = responses.get(fullUrl);
+              if (!body) {
+                const res = await fetch(fullUrl);
+                if (res.ok) body = Buffer.from(await res.arrayBuffer());
+              }
+              if (body) {
+                fs.mkdirSync(path.dirname(dest), { recursive: true });
+                fs.writeFileSync(dest, body);
+                if (rel.endsWith('.js')) scanText(body.toString('utf8'));
+              }
             }
           }
 
@@ -125,23 +123,16 @@ jobs:
           <script src="mods/ete-controls.js"></script>
           <script src="mods/ete-optimize.js"></script>`;
 
-          html = html.replace('</head>', injectHead + '\n</head>');
-
-          const langMatch = html.match(/function\s+([a-zA-Z0-9_$]+)\(e\)\{let\s+t=document\.createElement\("label"\);t\.className="localePicker"/);
-          if (langMatch) {
-            const start = html.indexOf(langMatch[0]);
-            const end = html.indexOf('function ', start + 10);
-            if (start > 0 && end > start) {
-              html = html.slice(0, start) +
-                `function ${langMatch[1]}(e){return globalThis.__eteLanguage(e,ga,()=>Ne,c=>{let a=Kt(c);if(a){try{se.setItem(tr,a)}catch{}nr(a)}})}` +
-                html.slice(end);
-            }
+          if (html.includes('</head>')) {
+            html = html.replace('</head>', injectHead + '\n</head>');
+          } else {
+            html = injectHead + '\n' + html;
           }
 
           if (play) {
             play = play.replace(
-              /SA=cA\("KeyD","KeyA"\)\+\(T\?\.u\|\|0\),CB=cA\("KeyS","KeyW"\)\+\(T\?\.v\|\|0\),/,
-              'SA=cA("KeyD","KeyA")+(T?.u||0)+(globalThis.__etePad?.u||0),CB=cA("KeyS","KeyW")+(T?.v||0)+(globalThis.__etePad?.v||0),'
+              /([a-zA-Z0-9_$]+)=([a-zA-Z0-9_$]+)\("KeyD","KeyA"\)\+\(([a-zA-Z0-9_$]+)\?\.u\|\|0\),([a-zA-Z0-9_$]+)=\2\("KeyS","KeyW"\)\+\(\3\?\.v\|\|0\),/,
+              '$1=$2("KeyD","KeyA")+($3?.u||0)+(globalThis.__etePad?.u||0),$4=$2("KeyS","KeyW")+($3?.v||0)+(globalThis.__etePad?.v||0),'
             );
             fs.writeFileSync('dist/assets/' + playFile, play);
           }
