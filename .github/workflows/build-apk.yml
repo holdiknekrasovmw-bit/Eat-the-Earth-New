@@ -1,4 +1,4 @@
-name: Build New Eat the Earth APK
+name: Build Eat the Earth v1.3.7 APK
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout new game
+      - name: Checkout current repo
         uses: actions/checkout@v4
 
       - name: Checkout mods from old repo
@@ -17,11 +17,6 @@ jobs:
         with:
           repository: holdiknekrasovmw-bit/The-Earth
           path: old_repo
-
-      - name: Prepare icon
-        run: |
-          mkdir -p assets
-          cp file_00000000e20c921081e798b4eeab00da.png assets/icon.png
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -34,30 +29,68 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build web version and inject mods
+      - name: Fetch v1.3.7 from Patch.gg via Headless Browser
         run: |
-          npm install
-          mkdir -p dist
-          node build.cjs --web dist
+          npm install playwright
+          npx playwright install chromium
+          cat << 'EOF' > fetch.mjs
+          import { chromium } from 'playwright';
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const outDir = path.resolve('dist');
+          fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
+
+          const browser = await chromium.launch();
+          const page = await browser.newPage();
+
+          let gameBaseUrl = null;
+
+          page.on('response', async (res) => {
+            const url = res.url();
+            if (!res.ok()) return;
+            try {
+              if (url.includes('eat-the-earth') && !url.includes('patch.gg/play/') && (url.endsWith('/') || url.endsWith('.html'))) {
+                gameBaseUrl = url.replace(/[^/]*$/, '');
+                const html = await res.text();
+                fs.writeFileSync(path.join(outDir, 'index.html'), html);
+                console.log('Saved index.html from:', url);
+              } else if (gameBaseUrl && url.startsWith(gameBaseUrl)) {
+                const rel = url.slice(gameBaseUrl.length).split('?')[0];
+                if (rel) {
+                  const dest = path.join(outDir, rel);
+                  fs.mkdirSync(path.dirname(dest), { recursive: true });
+                  fs.writeFileSync(dest, await res.body());
+                  console.log('Saved asset:', rel);
+                }
+              }
+            } catch (e) {}
+          });
+
+          await page.goto('https://patch.gg', { waitUntil: 'networkidle', timeout: 60000 });
+          await page.waitForTimeout(8000);
+          await browser.close();
+          EOF
+          node fetch.mjs
+          ls -la dist
+
+      - name: Inject mods and build APK
+        run: |
           cp -r old_repo/public/game/mods dist/mods
           sed -i 's|</head>|<link rel="stylesheet" href="mods/ete-ui.css">\n<script>if(!localStorage.getItem("earth-cake.optimize.v1"))localStorage.setItem("earth-cake.optimize.v1","on");</script>\n<script src="mods/ete-i18n.js"></script>\n<script src="mods/ete-controls.js"></script>\n<script src="mods/ete-optimize.js"></script>\n</head>|' dist/index.html
-
-      - name: Add Capacitor, Icon and Android platform
-        run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
+          npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Eat the Earth" "com.game.eattheearth" --web-dir=dist
           npx cap add android
-          npx capacitor-assets generate --android
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-*dpi; do
+            cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher.png"
+            cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher_round.png"
+            cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher_foreground.png"
+          done
           echo "android.aaptOptions.noCompress = 'bin'" >> android/gradle.properties
           npx cap sync android
-
-      - name: Enable WebView Media Autoplay for Cutscenes
-        run: |
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
           sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);/' "$MAIN_ACT"
-
-      - name: Build Debug APK
-        run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -65,5 +98,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: EatTheEarth-New-APK
+          name: EatTheEarth-v1.3.7-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
