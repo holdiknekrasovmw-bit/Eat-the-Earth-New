@@ -52,7 +52,8 @@ jobs:
             } catch (e) {}
           });
 
-          await page.goto('https://patch.gg', { waitUntil: 'networkidle', timeout: 60000 });
+          const targetUrl = 'https://patch.gg' + '/play/jakey/eat-the-earth';
+          await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 60000 });
           await page.waitForTimeout(8000);
 
           const gameFrame = page.frames().find(f => f !== page.mainFrame() && f.url().startsWith('http'));
