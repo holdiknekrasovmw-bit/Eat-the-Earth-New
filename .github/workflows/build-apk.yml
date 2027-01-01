@@ -29,7 +29,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Fetch full v1.3.7 and all assets from Patch.gg
+      - name: Fetch clean v1.3.7 and all assets from Patch.gg
         run: |
           npm install playwright
           npx playwright install chromium
@@ -54,15 +54,22 @@ jobs:
 
           const targetUrl = 'https://patch.gg' + '/play/jakey/eat-the-earth';
           await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 60000 });
-          await page.waitForTimeout(5000);
+          await page.waitForTimeout(4000);
 
           const gameFrame = page.frames().find(f => f !== page.mainFrame() && f.url().startsWith('http'));
           if (!gameFrame) throw new Error('Game iframe not found');
 
+          try {
+            await gameFrame.locator('button').filter({ hasText: /world tour/i }).first().click({ timeout: 3000 });
+            await page.waitForTimeout(3000);
+          } catch (e) {}
+
           const frameUrl = gameFrame.url();
           const gameBaseUrl = frameUrl.replace(/[^/]*$/, '');
-          let html = await gameFrame.content();
-          html = html.replace(/<base[^>]*>/gi, '');
+
+          const rawHtmlBuf = responses.get(frameUrl);
+          if (!rawHtmlBuf) throw new Error('Raw HTML not captured for ' + frameUrl);
+          let html = rawHtmlBuf.toString('utf8');
           fs.writeFileSync(path.join(outDir, 'index.html'), html);
 
           const assetPaths = new Set();
@@ -97,7 +104,7 @@ jobs:
               if (body) {
                 fs.mkdirSync(path.dirname(dest), { recursive: true });
                 fs.writeFileSync(dest, body);
-                if (rel.endsWith('.js')) scanText(body.toString('utf8'));
+                if (rel.endsWith('.js') || rel.endsWith('.json')) scanText(body.toString('utf8'));
               }
             }
           }
