@@ -44,35 +44,43 @@ jobs:
           const browser = await chromium.launch();
           const page = await browser.newPage();
 
-          let gameBaseUrl = null;
-
+          const responses = new Map();
           page.on('response', async (res) => {
-            const url = res.url();
             if (!res.ok()) return;
             try {
-              if (url.includes('eat-the-earth') && !url.includes('patch.gg/play/') && (url.endsWith('/') || url.endsWith('.html'))) {
-                gameBaseUrl = url.replace(/[^/]*$/, '');
-                const html = await res.text();
-                fs.writeFileSync(path.join(outDir, 'index.html'), html);
-                console.log('Saved index.html from:', url);
-              } else if (gameBaseUrl && url.startsWith(gameBaseUrl)) {
-                const rel = url.slice(gameBaseUrl.length).split('?')[0];
-                if (rel) {
-                  const dest = path.join(outDir, rel);
-                  fs.mkdirSync(path.dirname(dest), { recursive: true });
-                  fs.writeFileSync(dest, await res.body());
-                  console.log('Saved asset:', rel);
-                }
-              }
+              responses.set(res.url(), await res.body());
             } catch (e) {}
           });
 
           await page.goto('https://patch.gg', { waitUntil: 'networkidle', timeout: 60000 });
           await page.waitForTimeout(8000);
+
+          const gameFrame = page.frames().find(f => f !== page.mainFrame() && f.url().startsWith('http'));
+          if (!gameFrame) throw new Error('Game iframe not found: ' + page.frames().map(f => f.url()).join(', '));
+
+          const frameUrl = gameFrame.url();
+          console.log('Found game iframe:', frameUrl);
+          const gameBaseUrl = frameUrl.replace(/[^/]*$/, '');
+
+          const html = await gameFrame.content();
+          fs.writeFileSync(path.join(outDir, 'index.html'), html);
+
+          for (const [url, body] of responses.entries()) {
+            if (url.startsWith(gameBaseUrl) && url !== frameUrl) {
+              const rel = url.slice(gameBaseUrl.length).split('?')[0];
+              if (rel && !rel.endsWith('/')) {
+                const dest = path.join(outDir, rel);
+                fs.mkdirSync(path.dirname(dest), { recursive: true });
+                fs.writeFileSync(dest, body);
+                console.log('Saved asset:', rel);
+              }
+            }
+          }
+
           await browser.close();
           EOF
           node fetch.mjs
-          ls -la dist
+          ls -la dist dist/assets
 
       - name: Inject mods and build APK
         run: |
@@ -100,3 +108,4 @@ jobs:
         with:
           name: EatTheEarth-v1.3.7-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+    
