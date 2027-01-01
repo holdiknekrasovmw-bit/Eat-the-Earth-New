@@ -29,7 +29,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Fetch v1.3.7 from Patch.gg via Headless Browser
+      - name: Fetch full v1.3.7 and all assets from Patch.gg
         run: |
           npm install playwright
           npx playwright install chromium
@@ -54,39 +54,104 @@ jobs:
 
           const targetUrl = 'https://patch.gg' + '/play/jakey/eat-the-earth';
           await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 60000 });
-          await page.waitForTimeout(8000);
+          await page.waitForTimeout(5000);
 
           const gameFrame = page.frames().find(f => f !== page.mainFrame() && f.url().startsWith('http'));
-          if (!gameFrame) throw new Error('Game iframe not found: ' + page.frames().map(f => f.url()).join(', '));
+          if (!gameFrame) throw new Error('Game iframe not found');
 
           const frameUrl = gameFrame.url();
-          console.log('Found game iframe:', frameUrl);
           const gameBaseUrl = frameUrl.replace(/[^/]*$/, '');
-
           const html = await gameFrame.content();
           fs.writeFileSync(path.join(outDir, 'index.html'), html);
 
-          for (const [url, body] of responses.entries()) {
+          const assetPaths = new Set();
+          for (const url of responses.keys()) {
             if (url.startsWith(gameBaseUrl) && url !== frameUrl) {
               const rel = url.slice(gameBaseUrl.length).split('?')[0];
-              if (rel && !rel.endsWith('/')) {
-                const dest = path.join(outDir, rel);
-                fs.mkdirSync(path.dirname(dest), { recursive: true });
-                fs.writeFileSync(dest, body);
-                console.log('Saved asset:', rel);
-              }
+              if (rel && !rel.endsWith('/')) assetPaths.add(rel);
+            }
+          }
+
+          const scanText = (txt) => {
+            const matches = txt.match(/assets\/[a-zA-Z0-9_.-]+\.(?:js|bin|mp3|webp|jpg|png|woff2|json)/g) || [];
+            for (const m of matches) assetPaths.add(m);
+          };
+          scanText(html);
+
+          for (const rel of [...assetPaths]) {
+            const fullUrl = gameBaseUrl + rel;
+            let body = responses.get(fullUrl);
+            if (!body) {
+              const res = await fetch(fullUrl);
+              if (res.ok) body = Buffer.from(await res.arrayBuffer());
+            }
+            if (body) {
+              const dest = path.join(outDir, rel);
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.writeFileSync(dest, body);
+              if (rel.endsWith('.js')) scanText(body.toString('utf8'));
+            }
+          }
+
+          for (const rel of [...assetPaths]) {
+            const dest = path.join(outDir, rel);
+            if (fs.existsSync(dest)) continue;
+            const res = await fetch(gameBaseUrl + rel);
+            if (res.ok) {
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+              console.log('Downloaded extra asset:', rel);
             }
           }
 
           await browser.close();
+          console.log('Total assets downloaded:', fs.readdirSync(path.join(outDir, 'assets')).length);
           EOF
           node fetch.mjs
-          ls -la dist dist/assets
 
-      - name: Inject mods and build APK
+      - name: Patch v1.3.7 with controls and optimization mods
         run: |
           cp -r old_repo/public/game/mods dist/mods
-          sed -i 's|</head>|<link rel="stylesheet" href="mods/ete-ui.css">\n<script>if(!localStorage.getItem("earth-cake.optimize.v1"))localStorage.setItem("earth-cake.optimize.v1","on");</script>\n<script src="mods/ete-i18n.js"></script>\n<script src="mods/ete-controls.js"></script>\n<script src="mods/ete-optimize.js"></script>\n</head>|' dist/index.html
+          cat << 'EOF' > apply_mods.mjs
+          import fs from 'node:fs';
+
+          let html = fs.readFileSync('dist/index.html', 'utf8');
+          const playFile = fs.readdirSync('dist/assets').find(f => /^play-.*\.js$/.test(f));
+          let play = playFile ? fs.readFileSync('dist/assets/' + playFile, 'utf8') : '';
+
+          const injectHead = `<link rel="stylesheet" href="mods/ete-ui.css">
+          <script>if(!localStorage.getItem("earth-cake.optimize.v1"))localStorage.setItem("earth-cake.optimize.v1","on");</script>
+          <script src="mods/ete-i18n.js"></script>
+          <script src="mods/ete-controls.js"></script>
+          <script src="mods/ete-optimize.js"></script>`;
+
+          html = html.replace('</head>', injectHead + '\n</head>');
+
+          const langMatch = html.match(/function\s+([a-zA-Z0-9_$]+)\(e\)\{let\s+t=document\.createElement\("label"\);t\.className="localePicker"/);
+          if (langMatch) {
+            const start = html.indexOf(langMatch[0]);
+            const end = html.indexOf('function ', start + 10);
+            if (start > 0 && end > start) {
+              html = html.slice(0, start) +
+                `function ${langMatch[1]}(e){return globalThis.__eteLanguage(e,ga,()=>Ne,c=>{let a=Kt(c);if(a){try{se.setItem(tr,a)}catch{}nr(a)}})}` +
+                html.slice(end);
+            }
+          }
+
+          if (play) {
+            play = play.replace(
+              /SA=cA\("KeyD","KeyA"\)\+\(T\?\.u\|\|0\),CB=cA\("KeyS","KeyW"\)\+\(T\?\.v\|\|0\),/,
+              'SA=cA("KeyD","KeyA")+(T?.u||0)+(globalThis.__etePad?.u||0),CB=cA("KeyS","KeyW")+(T?.v||0)+(globalThis.__etePad?.v||0),'
+            );
+            fs.writeFileSync('dist/assets/' + playFile, play);
+          }
+
+          fs.writeFileSync('dist/index.html', html);
+          EOF
+          node apply_mods.mjs
+
+      - name: Build Android APK
+        run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Eat the Earth" "com.game.eattheearth" --web-dir=dist
           npx cap add android
