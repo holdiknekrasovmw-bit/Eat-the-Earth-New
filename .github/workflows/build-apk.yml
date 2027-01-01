@@ -1,4 +1,4 @@
-name: Build Eat the Earth v1.3.7 APK
+name: Build Online Eat the Earth v1.3.7 APK
 
 on:
   workflow_dispatch:
@@ -29,159 +29,101 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Fetch full v1.3.7 and ALL assets from Patch.gg
+      - name: Prepare web shell and mod bundle
         run: |
-          npm install playwright
-          npx playwright install chromium
-          cat << 'EOF' > fetch.mjs
-          import { chromium } from 'playwright';
-          import fs from 'node:fs';
-          import path from 'node:path';
-
-          const outDir = path.resolve('dist');
-          fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
-
-          const browser = await chromium.launch();
-          const page = await browser.newPage();
-
-          const responses = new Map();
-          page.on('response', async (res) => {
-            if (!res.ok()) return;
-            try {
-              responses.set(res.url(), await res.body());
-            } catch (e) {}
-          });
-
-          const targetUrl = 'https://patch.gg' + '/play/jakey/eat-the-earth';
-          await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 60000 });
-          await page.waitForTimeout(4000);
-
-          const gameFrame = page.frames().find(f => f !== page.mainFrame() && f.url().startsWith('http'));
-          if (!gameFrame) throw new Error('Game iframe not found');
-
-          const frameUrl = gameFrame.url();
-          const gameBaseUrl = frameUrl.replace(/[^/]*$/, '');
-
-          const rawHtmlBuf = responses.get(frameUrl);
-          if (!rawHtmlBuf) throw new Error('Raw HTML not captured');
-          let html = rawHtmlBuf.toString('utf8');
-          fs.writeFileSync(path.join(outDir, 'index.html'), html);
-
-          const assetPaths = new Set();
-          for (const url of responses.keys()) {
-            if (url.startsWith(gameBaseUrl) && url !== frameUrl) {
-              const rel = url.slice(gameBaseUrl.length).split('?')[0];
-              if (rel && !rel.endsWith('/')) assetPaths.add(rel);
-            }
-          }
-
-          const scanText = (txt) => {
-            const m1 = txt.match(/assets\/[a-zA-Z0-9_.-]+\.(?:js|bin|mp3|webp|jpg|png|woff2|json)/g) || [];
-            for (const m of m1) assetPaths.add(m);
-            const m2 = txt.match(/["'`]([a-zA-Z0-9_-]+-[0-9a-f]{12,32}\.(?:js|bin|mp3|webp|jpg|png|woff2))["'`]/g) || [];
-            for (const m of m2) {
-              const clean = m.slice(1, -1);
-              assetPaths.add(clean.startsWith('assets/') ? clean : 'assets/' + clean);
-            }
-          };
-          scanText(html);
-
-          for (let pass = 0; pass < 4; pass++) {
-            for (const rel of [...assetPaths]) {
-              const dest = path.join(outDir, rel);
-              if (fs.existsSync(dest)) continue;
-              const fullUrl = gameBaseUrl + rel;
-              let body = responses.get(fullUrl);
-              if (!body) {
-                const res = await fetch(fullUrl);
-                if (res.ok) body = Buffer.from(await res.arrayBuffer());
-              }
-              if (body) {
-                fs.mkdirSync(path.dirname(dest), { recursive: true });
-                fs.writeFileSync(dest, body);
-                if (rel.endsWith('.js') || rel.endsWith('.json')) scanText(body.toString('utf8'));
-              }
-            }
-          }
-
-          await browser.close();
-          const files = fs.readdirSync(path.join(outDir, 'assets'));
-          console.log('Total assets downloaded:', files.length);
-          console.log('BIN files:', files.filter(f => f.endsWith('.bin')));
+          mkdir -p dist/mods
+          cp -r old_repo/public/game/mods/* dist/mods/
+          cat << 'EOF' > dist/index.html
+          <!doctype html>
+          <html lang="ru">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+            <title>Eat the Earth</title>
+            <style>
+              html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0e0714; overflow: hidden; }
+              #loader { position: fixed; inset: 0; display: grid; place-items: center; color: #fff6e4; font-family: sans-serif; font-weight: 700; font-size: 18px; }
+            </style>
+          </head>
+          <body>
+            <div id="loader">Загрузка Eat the Earth v1.3.7...</div>
+            <script>
+              const target = 'https://patch.gg' + '/play/jakey/eat-the-earth';
+              window.location.replace(target);
+            </script>
+          </body>
+          </html>
           EOF
-          node fetch.mjs
 
-      - name: Patch v1.3.7 with controls and optimization mods
-        run: |
-          cp -r old_repo/public/game/mods dist/mods
-          cat << 'EOF' > apply_mods.mjs
-          import fs from 'node:fs';
-
-          let html = fs.readFileSync('dist/index.html', 'utf8');
-          const playFile = fs.readdirSync('dist/assets').find(f => /^play-.*\.js$/.test(f));
-          let play = playFile ? fs.readFileSync('dist/assets/' + playFile, 'utf8') : '';
-
-          const injectMods = `<link rel="stylesheet" href="mods/ete-ui.css">
-          <script>if(!localStorage.getItem("earth-cake.optimize.v1"))localStorage.setItem("earth-cake.optimize.v1","on");</script>
-          <script src="mods/ete-i18n.js"></script>
-          <script src="mods/ete-controls.js"></script>
-          <script src="mods/ete-optimize.js"></script>
-          <script>
-            setInterval(() => {
-              const opts = document.getElementById("menuOptions");
-              if (opts && !document.getElementById("ete-menuControls")) {
-                document.body.dispatchEvent(new Event("DOMNodeInserted", { bubbles: true }));
-              }
-            }, 500);
-          </script>`;
-
-          html = html.replace(/<script/i, injectMods + '\n<script');
-
-          const langMatch = html.match(/function\s+([a-zA-Z0-9_$]+)\(e\)\{let\s+t=document\.createElement\("label"\);t\.className="localePicker"/);
-          if (langMatch) {
-            const start = html.indexOf(langMatch[0]);
-            const end = html.indexOf('function ', start + 10);
-            if (start > 0 && end > start) {
-              const bodyChunk = html.slice(start, end);
-              const argsMatch = bodyChunk.match(/for\(let\s+\[[^\]]+\]\s+of\s+Object\.entries\(([a-zA-Z0-9_$]+)\)\)/);
-              const curMatch = bodyChunk.match(/===([a-zA-Z0-9_$]+)\)/);
-              const setMatch = bodyChunk.match(/change",\s*\(\)\s*=>\s*([a-zA-Z0-9_$]+)\(/);
-              if (argsMatch && curMatch && setMatch) {
-                html = html.slice(0, start) +
-                  `function ${langMatch[1]}(e){return globalThis.__eteLanguage(e,${argsMatch[1]},()=>${curMatch[1]},${setMatch[1]})}` +
-                  html.slice(end);
-                console.log('Patched language picker successfully!');
-              }
-            }
-          }
-
-          if (play) {
-            play = play.replace(
-              /([a-zA-Z0-9_$]+)=([a-zA-Z0-9_$]+)\("KeyD","KeyA"\)\+\(([a-zA-Z0-9_$]+)\?\.u\|\|0\),([a-zA-Z0-9_$]+)=\2\("KeyS","KeyW"\)\+\(\3\?\.v\|\|0\),/,
-              '$1=$2("KeyD","KeyA")+($3?.u||0)+(globalThis.__etePad?.u||0),$4=$2("KeyS","KeyW")+($3?.v||0)+(globalThis.__etePad?.v||0),'
-            );
-            fs.writeFileSync('dist/assets/' + playFile, play);
-          }
-
-          fs.writeFileSync('dist/index.html', html);
-          EOF
-          node apply_mods.mjs
-
-      - name: Build Android APK
+      - name: Build Android APK with Native Mod Injector
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Eat the Earth" "com.game.eattheearth" --web-dir=dist
           npx cap add android
+
+          mkdir -p android/app/src/main/assets/mods
+          cp -r dist/mods/* android/app/src/main/assets/mods/
+
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for dir in android/app/src/main/res/mipmap-*dpi; do
             cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher.png"
             cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher_round.png"
             cp file_00000000e20c921081e798b4eeab00da.png "$dir/ic_launcher_foreground.png"
           done
-          echo "android.aaptOptions.noCompress = 'bin'" >> android/gradle.properties
+
+          python3 - << 'EOF'
+          import glob, re
+
+          cap_cfg = glob.glob('capacitor.config.*')[0]
+          with open(cap_cfg, 'w') as f:
+              f.write('{"appId":"com.game.eattheearth","appName":"Eat the Earth","webDir":"dist","server":{"allowNavigation":["*.patch.gg","patch.gg"]}}')
+
+          main_act = glob.glob('android/app/src/main/java/**/MainActivity.java', recursive=True)[0]
+          with open(main_act, 'r') as f:
+              code = f.read()
+
+          injection = '''
+          super.onCreate(savedInstanceState);
+          android.webkit.WebView wv = this.bridge.getWebView();
+          android.webkit.WebSettings ws = wv.getSettings();
+          ws.setJavaScriptEnabled(true);
+          ws.setDomStorageEnabled(true);
+          ws.setMediaPlaybackRequiresUserGesture(false);
+          ws.setAllowFileAccess(true);
+          wv.setWebViewClient(new com.getcapacitor.BridgeWebViewClient(this.bridge) {
+              @Override
+              public void onPageFinished(android.webkit.WebView view, String url) {
+                  super.onPageFinished(view, url);
+                  if (url != null && url.contains("patch.gg")) {
+                      try {
+                          java.io.InputStream isCss = getAssets().open("mods/ete-ui.css");
+                          byte[] bCss = new byte[isCss.available()]; isCss.read(bCss); isCss.close();
+                          String cssB64 = android.util.Base64.encodeToString(bCss, android.util.Base64.NO_WRAP);
+
+                          String[] scripts = {"mods/ete-i18n.js", "mods/ete-controls.js", "mods/ete-optimize.js"};
+                          StringBuilder jsAll = new StringBuilder();
+                          jsAll.append("if(!document.getElementById('ete-injected')){");
+                          jsAll.append("var st=document.createElement('style');st.id='ete-injected';st.textContent=atob('").append(cssB64).append("');document.head.appendChild(st);");
+                          jsAll.append("if(!localStorage.getItem('earth-cake.optimize.v1'))localStorage.setItem('earth-cake.optimize.v1','on');");
+                          for (String s : scripts) {
+                              java.io.InputStream is = getAssets().open(s);
+                              byte[] b = new byte[is.available()]; is.read(b); is.close();
+                              String b64 = android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+                              jsAll.append("var sc=document.createElement('script');sc.textContent=atob('").append(b64).append("');document.body.appendChild(sc);");
+                          }
+                          jsAll.append("}");
+                          view.evaluateJavascript(jsAll.toString(), null);
+                      } catch (Exception e) { e.printStackTrace(); }
+                  }
+              }
+          });
+          '''
+          code = code.replace('super.onCreate(savedInstanceState);', injection)
+          with open(main_act, 'w') as f:
+              f.write(code)
+          EOF
+
           npx cap sync android
-          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java")
-          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);/' "$MAIN_ACT"
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -189,5 +131,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: EatTheEarth-v1.3.7-APK
+          name: EatTheEarth-Online-v1.3.7-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
